@@ -27,7 +27,7 @@
     <PackageVersion Include="CommunityToolkit.WinUI.Extensions" Version="8.2.251219" />
     <PackageVersion Include="CommunityToolkit.WinUI.Converters" Version="8.2.251219" />
     <PackageVersion Include="H.NotifyIcon.WinUI" Version="2.4.1" />
-    <PackageVersion Include="Microsoft.Windows.CsWin32" Version="0.3.363" />
+    <PackageVersion Include="Microsoft.Windows.CsWin32" Version="0.3.371" />
     <!-- 11.0.1 carries the fix for GHSA-jhxf-6qff-p2jg (CVE-2026-128145): 11.0.0's graph resolves System.Text.Json 11.0.0, which NuGetAudit reports as NU1903
          and TreatWarningsAsErrors turns into a restore failure. Do not pin the range lower. -->
     <PackageVersion Include="Microsoft.Extensions.Hosting" Version="11.0.1" />
