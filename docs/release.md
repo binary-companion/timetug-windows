@@ -13,7 +13,7 @@ The decision is made by `scripts/release/resolve-release.ps1` (unit-tested), in 
 
 The package version comes from the release tag (`vX.Y.Z` is package version `X.Y.Z.0`); no file in the repository sets it for a release. `src/TimeTug.App/Package.appxmanifest` holds only the development version that CI and local builds use.
 
-The first release on the Rust engine (`TimeTug.Engine` 2.0.0 and later) is a **major** version (Rust engine program, design section 8: each app takes its next major version when it adopts the 2.x engine). No Windows release has been published yet, so that first release is `v1.0.0`; if one is published on the 1.x engine first, the Rust-engine release is the next `X.0.0`. The development package version was raised from `0.1.0.0` to `0.2.0.0` with the 2.0.0 engine, so a development build of the Rust engine installs over a Swift-engine development build in place (Windows refuses to replace a package by one of the same version, `0x80073CFB`, and removing the package deletes its data).
+The first release on the Rust engine (`TimeTug.Engine` 2.0.0 and later) is a **major** version (Rust engine program, design section 8: each app takes its next major version when it adopts the 2.x engine). No Windows release has been published yet, so that first release is `v1.0.0` on the Rust engine. The retired Swift 1.x engine is not a release target. The development package version was raised from `0.1.0.0` to `0.2.0.0` with the 2.0.0 engine, so a development build of the Rust engine installs over a Swift-engine development build in place (Windows refuses to replace a package by one of the same version, `0x80073CFB`, and removing the package deletes its data).
 
 ## The owner's approval
 
