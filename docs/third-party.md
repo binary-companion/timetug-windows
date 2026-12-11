@@ -19,7 +19,7 @@ The `uniffi` crates are under the Mozilla Public License 2.0; the owner accepted
 
 ## Rust crates in the engine
 
-The engine (`TimeTug.Engine` 2.x, the Rust library `TimeTugEngineC.dll`) is built from the crates below. The package ships the full licence texts in `THIRD-PARTY-NOTICES.md` (NuGet content file `contentFiles/any/any/include/THIRD-PARTY-NOTICES.md` of the `TimeTug.Engine` package); this table is that file's list of crates, version and licence expression, for package `2.1.9`. Since 2.0.0 that file also covers the crates of the Swift bindings library (`timetug-engine-ffi`, among them the `uniffi` crates under MPL-2.0), which the Windows DLL does not link; the list is kept whole so it matches the package. The engine carries no Swift runtime and no Foundation libraries. `calendar-*` crates and this table's engine are under the `calendar-connectors` and `timetug-shared` licences (MIT). Regenerate this table from the package's file when the pinned version changes.
+The engine (`TimeTug.Engine` 2.x, the Rust library `TimeTugEngineC.dll`) is built from the crates below. The package ships the full licence texts in `THIRD-PARTY-NOTICES.md` (NuGet content file `contentFiles/any/any/include/THIRD-PARTY-NOTICES.md` of the `TimeTug.Engine` package); this table is that file's list of crates, version and licence expression, for package `2.1.10`. Since 2.0.0 that file also covers the crates of the Swift bindings library (`timetug-engine-ffi`, among them the `uniffi` crates under MPL-2.0), which the Windows DLL does not link; the list is kept whole so it matches the package. The engine carries no Swift runtime and no Foundation libraries. `calendar-*` crates and this table's engine are under the `calendar-connectors` and `timetug-shared` licences (MIT). Regenerate this table from the package's file when the pinned version changes.
 
 | Crate | Version | Licence |
 |---|---|---|
@@ -101,6 +101,10 @@ The engine (`TimeTug.Engine` 2.x, the Rust library `TimeTugEngineC.dll`) is buil
 | tinystr | 0.8.5 | Unicode-3.0 |
 | tokio | 1.54.1 | MIT |
 | tokio-macros | 2.7.2 | MIT |
+| toml | 1.2.1+spec-1.1.0 | MIT OR Apache-2.0 |
+| toml_datetime | 1.1.3+spec-1.1.0 | MIT OR Apache-2.0 |
+| toml_parser | 1.1.5+spec-1.1.0 | MIT OR Apache-2.0 |
+| toml_writer | 1.2.0+spec-1.1.0 | MIT OR Apache-2.0 |
 | toml | 1.2.1+spec-1.1.0 | MIT OR Apache-2.0 |
 | toml_datetime | 1.1.3+spec-1.1.0 | MIT OR Apache-2.0 |
 | toml_parser | 1.1.5+spec-1.1.0 | MIT OR Apache-2.0 |
