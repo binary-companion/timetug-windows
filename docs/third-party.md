@@ -19,7 +19,7 @@ The `uniffi` crates are under the Mozilla Public License 2.0; the owner accepted
 
 ## Rust crates in the engine
 
-The engine (`TimeTug.Engine` 2.x, the Rust library `TimeTugEngineC.dll`) is built from the crates below. The package ships the full licence texts in `THIRD-PARTY-NOTICES.md` (NuGet content file `contentFiles/any/any/include/THIRD-PARTY-NOTICES.md` of the `TimeTug.Engine` package); this table is that file's list of crates, version and licence expression, for package `2.0.0`. Since 2.0.0 that file also covers the crates of the Swift bindings library (`timetug-engine-ffi`, among them the `uniffi` crates under MPL-2.0), which the Windows DLL does not link; the list is kept whole so it matches the package. The engine carries no Swift runtime and no Foundation libraries. `calendar-*` crates and this table's engine are under the `calendar-connectors` and `timetug-shared` licences (MIT). Regenerate this table from the package's file when the pinned version changes.
+The engine (`TimeTug.Engine` 2.x, the Rust library `TimeTugEngineC.dll`) is built from the crates below. The package ships the full licence texts in `THIRD-PARTY-NOTICES.md` (NuGet content file `contentFiles/any/any/include/THIRD-PARTY-NOTICES.md` of the `TimeTug.Engine` package); this table is that file's list of crates, version and licence expression, for package `2.1.8`. Since 2.0.0 that file also covers the crates of the Swift bindings library (`timetug-engine-ffi`, among them the `uniffi` crates under MPL-2.0), which the Windows DLL does not link; the list is kept whole so it matches the package. The engine carries no Swift runtime and no Foundation libraries. `calendar-*` crates and this table's engine are under the `calendar-connectors` and `timetug-shared` licences (MIT). Regenerate this table from the package's file when the pinned version changes.
 
 | Crate | Version | Licence |
 |---|---|---|
@@ -45,7 +45,7 @@ The engine (`TimeTug.Engine` 2.x, the Rust library `TimeTugEngineC.dll`) is buil
 | equivalent | 1.0.3 | Apache-2.0 OR MIT |
 | errno | 0.3.15 | MIT OR Apache-2.0 |
 | fastrand | 2.5.0 | Apache-2.0 OR MIT |
-| form_urlencoded | 1.2.2 | MIT OR Apache-2.0 |
+| form_urlencoded | 1.2.3 | MIT OR Apache-2.0 |
 | fs-err | 3.3.2 | MIT OR Apache-2.0 |
 | getrandom | 0.4.3 | MIT OR Apache-2.0 |
 | hashbrown | 0.17.1 | MIT OR Apache-2.0 |
@@ -73,7 +73,7 @@ The engine (`TimeTug.Engine` 2.x, the Rust library `TimeTugEngineC.dll`) is buil
 | memchr | 2.8.3 | Unlicense OR MIT |
 | once_cell | 1.21.4 | MIT OR Apache-2.0 |
 | percent-encoding | 2.3.2 | MIT OR Apache-2.0 |
-| pin-project-lite | 0.2.17 | Apache-2.0 OR MIT |
+| pin-project-lite | 0.2.19 | Apache-2.0 OR MIT |
 | portable-atomic | 1.15.0 | Apache-2.0 OR MIT |
 | portable-atomic-util | 0.2.8 | Apache-2.0 OR MIT |
 | potential_utf | 0.1.6 | Unicode-3.0 |
@@ -82,10 +82,10 @@ The engine (`TimeTug.Engine` 2.x, the Rust library `TimeTugEngineC.dll`) is buil
 | quote | 1.0.47 | MIT OR Apache-2.0 |
 | r-efi | 6.0.0 | MIT OR Apache-2.0 OR LGPL-2.1-or-later |
 | rustix | 1.1.6 | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT |
-| serde | 1.0.229 | MIT OR Apache-2.0 |
-| serde_core | 1.0.229 | MIT OR Apache-2.0 |
-| serde_derive | 1.0.229 | MIT OR Apache-2.0 |
-| serde_json | 1.0.154 | MIT OR Apache-2.0 |
+| serde | 1.0.230 | MIT OR Apache-2.0 |
+| serde_core | 1.0.230 | MIT OR Apache-2.0 |
+| serde_derive | 1.0.230 | MIT OR Apache-2.0 |
+| serde_json | 1.0.157 | MIT OR Apache-2.0 |
 | serde_spanned | 1.1.3 | MIT OR Apache-2.0 |
 | sha2 | 0.11.1 | MIT OR Apache-2.0 |
 | siphasher | 1.0.4 | MIT OR Apache-2.0 |
@@ -113,7 +113,7 @@ The engine (`TimeTug.Engine` 2.x, the Rust library `TimeTugEngineC.dll`) is buil
 | uniffi_macros | 0.32.2 | MPL-2.0 |
 | uniffi_meta | 0.32.2 | MPL-2.0 |
 | uniffi_pipeline | 0.32.2 | MPL-2.0 |
-| url | 2.5.8 | MIT OR Apache-2.0 |
+| url | 2.5.9 | MIT OR Apache-2.0 |
 | utf8_iter | 1.1.0 | Apache-2.0 OR MIT |
 | utf_types | 1.0.0 | Apache-2.0 OR MIT |
 | uuid | 1.29.2 | Apache-2.0 OR MIT |
