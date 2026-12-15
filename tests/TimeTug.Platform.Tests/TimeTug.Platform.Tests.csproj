@@ -22,6 +22,11 @@
   <ItemGroup>
     <None Include="..\..\src\TimeTug.App\Assets\Tray\*.ico" Link="Assets\Tray\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
+  <!-- An older engine's synthetic data folder (no real account or calendar content), read by EngineContractTests. -->
+  <ItemGroup>
+    <None Include="..\..\scripts\vm\upgrade-fixtures\*.json" Link="upgrade-fixtures\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="data\engine-restore\*.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\TimeTug.Platform\TimeTug.Platform.csproj" />
   </ItemGroup>
