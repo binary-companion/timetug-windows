@@ -1,9 +1,11 @@
+using System.Diagnostics;
 using System.Security.Cryptography;
 using TimeTug.Engine;
 using TimeTug.Platform.Broker;
 using TimeTug.Platform.Tests.Broker;
 using TimeTug.Presentation.Abstractions;
 using TimeTug.Presentation.Accounts;
+using Xunit.Abstractions;
 
 namespace TimeTug.Platform.Tests;
 
@@ -17,8 +19,13 @@ public sealed class EngineContractTests : IDisposable
     private static readonly TimeSpan Limit = TimeSpan.FromSeconds(20);
     private static readonly DateTimeOffset ClockStart = new(2027, 1, 15, 8, 0, 0, 123, TimeSpan.Zero);
     private readonly string _data = Path.Combine(Path.GetTempPath(), "tt-win-contract-" + Guid.NewGuid().ToString("N"));
+    private readonly ITestOutputHelper _output;
 
-    public EngineContractTests() => Directory.CreateDirectory(_data);
+    public EngineContractTests(ITestOutputHelper output)
+    {
+        _output = output;
+        Directory.CreateDirectory(_data);
+    }
 
     public void Dispose()
     {
@@ -91,6 +98,14 @@ public sealed class EngineContractTests : IDisposable
             ready.Platform.Should().Be("windows");
             ready.ProtocolVersions.Should().Equal(1);
             ready.EngineVersion.Should().NotBeNullOrWhiteSpace();
+
+            // Evidence for an engine bump: which engine answered and which native file this process loaded.
+            var native = Process.GetCurrentProcess().Modules.Cast<ProcessModule>()
+                .FirstOrDefault(m => string.Equals(m.ModuleName, "TimeTugEngineC.dll", StringComparison.OrdinalIgnoreCase));
+            native.Should().NotBeNull("the engine runs in this process");
+            _output.WriteLine("engine version: " + ready.EngineVersion);
+            _output.WriteLine("engine library: " + native!.FileName);
+            _output.WriteLine("process architecture: " + System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture);
             ready.Capabilities.SystemCalendar.Should().BeFalse("Windows supplies no system-calendar adapter");
             ready.Capabilities.TextGeneration.Should().BeFalse("Windows supplies no text generator");
             ready.Capabilities.ExternalTokens.Should().BeFalse("no Microsoft client id, so no broker");

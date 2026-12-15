@@ -29,6 +29,33 @@ internal static class StartupScenario
 
     private static readonly string[] ExpectedKinds = ["google", "microsoft", "icloud", "caldav"];
 
+    /// <summary>The version the packaged engine reports in its Ready event (the app itself does not keep it): a second, short-lived
+    /// engine in this process, on its own empty data folder, so an engine bump can show which engine the package runs.</summary>
+    private static async Task<string> ProbeEngineVersionAsync(string dataDirectory, CancellationToken cancellation)
+    {
+        Directory.CreateDirectory(dataDirectory);
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
+        limit.CancelAfter(TimeSpan.FromSeconds(20));
+        await using var engine = Pkg.EngineFactory.Create(new Pkg.EngineOptions
+        {
+            DataDirectory = dataDirectory,
+            Platform = "windows",
+            TimeZone = "Europe/Zurich",
+            Testing = true,
+            Host = new ScriptedCalendarHost(),
+        });
+        await engine.SendAsync(new Pkg.EngineCommand.Start());
+        await foreach (var item in engine.Events.WithCancellation(limit.Token))
+        {
+            if (item is Pkg.EngineEvent.Ready ready)
+            {
+                return ready.Info.EngineVersion;
+            }
+        }
+
+        return "(no Ready event)";
+    }
+
     public static async Task<SelfTestResult> RunAsync(SelfTestOptions options, CancellationToken cancellation)
     {
         var run = new ScenarioRun(options);
@@ -82,6 +109,7 @@ internal static class StartupScenario
         var engineLibrary = Process.GetCurrentProcess().Modules.Cast<ProcessModule>().FirstOrDefault(m => string.Equals(m.ModuleName, "TimeTugEngineC.dll", StringComparison.OrdinalIgnoreCase));
         Check(engineLibrary is not null, "TimeTugEngineC.dll is loaded in the app process");
         run.Info("engine library: " + engineLibrary?.FileName);
+        run.Info("engine version: " + await ProbeEngineVersionAsync(Path.Combine(options.OutputFolder, "engine-probe"), cancellation));
 
         var services = shell.Services;
         var client = services.GetRequiredService<IEngineClient>();
