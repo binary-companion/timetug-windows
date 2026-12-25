@@ -47,6 +47,29 @@ Check 'the processes that block an install (0x80073D02) are recognised' {
     Assert-Equal (Test-InstallBlocker ([pscustomobject]@{ Name = 'TimeTug'; Path = $null })) $false
 }
 
+Check 'a process that runs from a package named in the 0x80073D02 error is a blocker, any other is not' {
+    $package = 'Contoso.SharedHost_1.2.3.4_arm64__abc123xyz'
+    $inside = [pscustomobject]@{ Name = 'Host'; Path = 'C:\Program Files\WindowsApps\Contoso.SharedHost_1.2.3.4_arm64__abc123xyz\Host.exe' }
+    Assert-Equal (Test-InstallBlocker $inside) $false
+    Assert-Equal (Test-InstallBlocker $inside @($package)) $true
+    Assert-Equal (Test-InstallBlocker ([pscustomobject]@{ Name = 'explorer'; Path = 'C:\Windows\explorer.exe' }) @($package)) $false
+    Assert-Equal (Test-InstallBlocker ([pscustomobject]@{ Name = 'Other'; Path = $null }) @($package)) $false
+}
+
+Check 'the blocking package and the ActivityId are read from a 0x80073D02 message' {
+    $nl = [Environment]::NewLine
+    $message = "Deployment failed with HRESULT: 0x80073D02, The package could not be installed because resources it modifies are currently in use.$nl" +
+        "error 0x80073D02: Unable to install because the following apps need to be closed MicrosoftWindows.Client.WebExperience_526.28801.60.0_arm64__cw5n1h2txyewy.$nl$nl" +
+        "NOTE: For additional information, look for [ActivityId] 14d32739-9628-0001-639f-7dc27a94dd01 in the Event Log or use the command line Get-AppPackageLog -ActivityID 14d32739-9628-0001-639f-7dc27a94dd01$nl"
+    $detail = Get-InstallFailureDetail $message
+    Assert-Equal $detail.Packages.Count 1
+    Assert-Equal $detail.Packages[0] 'MicrosoftWindows.Client.WebExperience_526.28801.60.0_arm64__cw5n1h2txyewy'
+    Assert-Equal $detail.ActivityId '14d32739-9628-0001-639f-7dc27a94dd01'
+    $none = Get-InstallFailureDetail 'something else entirely'
+    Assert-Equal $none.Packages.Count 0
+    Assert-Equal $none.ActivityId $null
+}
+
 Check 'the artifact layout is found, with only its own architecture dependencies' {
     $root = New-Tree $artifact
     $files = Find-PackageFiles -Folder $root
