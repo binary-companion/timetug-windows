@@ -39,6 +39,6 @@
     <PackageVersion Include="FluentAssertions" Version="8.11.0" />
     <PackageVersion Include="Axe.Windows" Version="2.4.2" />
     <!-- FakeTimeProvider for the tug state machine tests (the package id is ...TimeProvider.Testing; the namespace is Microsoft.Extensions.Time.Testing). -->
-    <PackageVersion Include="Microsoft.Extensions.TimeProvider.Testing" Version="11.0.0" />
+    <PackageVersion Include="Microsoft.Extensions.TimeProvider.Testing" Version="11.1.0" />
   </ItemGroup>
 </Project>
