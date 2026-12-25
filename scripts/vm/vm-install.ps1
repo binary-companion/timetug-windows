@@ -96,10 +96,34 @@ function Find-PackageFiles([string]$Folder, [string]$Package, [string]$Certifica
 
 # True for the shell hosts that hold the Windows App Runtime while the package installs (0x80073D02): the Widgets pack and its
 # WebExperience host, the Start menu host, and the process of the Start experiences app (MicrosoftStartFeedProvider.exe, found by
-# the package folder it runs from). All of them restart by themselves.
-function Test-InstallBlocker($Process) {
+# the package folder it runs from). All of them restart by themselves. $BlockerPackages are the package full names the
+# deployment error itself named; a process running from one of those packages counts too, whatever its name.
+function Test-InstallBlocker($Process, [string[]]$BlockerPackages = @()) {
     $names = 'Widgets', 'WidgetService', 'WidgetBoard', 'StartMenuExperienceHost', 'Microsoft.StartExperiencesApp', 'MicrosoftStartFeedProvider'
-    return ($Process.Path -like '*WebExperience*') -or ($Process.Path -like '*\Microsoft.StartExperiencesApp_*') -or ($names -contains $Process.Name)
+    if (($Process.Path -like '*WebExperience*') -or ($Process.Path -like '*\Microsoft.StartExperiencesApp_*') -or ($names -contains $Process.Name)) { return $true }
+    foreach ($package in $BlockerPackages) {
+        $familyName = ($package -split '_')[0]
+        if ($familyName -and $Process.Path -like "*\${familyName}_*") { return $true }
+    }
+    return $false
+}
+
+# Reads the packages and the ActivityId out of a 0x80073D02 message ("... the following apps need to be closed <full names>
+# NOTE: ... [ActivityId] <guid> ..."). Returns empty values when the text has another shape; it is only used to aim and to report.
+function Get-InstallFailureDetail([string]$Message) {
+    $packages = @()
+    if ($Message -match '(?s)need to be closed\s+(.+?)(?:\s+NOTE:|$)') {
+        $packages = @($Matches[1] -split '[\s,;]+' | ForEach-Object { $_.TrimEnd('.') } | Where-Object { $_ -match '^[\w.-]+_[\w.]+_\w+__\w+$' })
+    }
+    $activityId = if ($Message -match '\[ActivityId\]\s+([0-9a-fA-F-]{36})') { $Matches[1] } else { $null }
+    return [pscustomobject]@{ Packages = $packages; ActivityId = $activityId }
+}
+
+# Stops the blocking processes; returns their names (with ids) so the log says what was stopped.
+function Stop-InstallBlockers([string[]]$BlockerPackages = @()) {
+    $blockers = @(Get-Process -ErrorAction SilentlyContinue | Where-Object { Test-InstallBlocker $_ $BlockerPackages })
+    $blockers | Stop-Process -Force -ErrorAction SilentlyContinue
+    return @($blockers | ForEach-Object { "$($_.Name)#$($_.Id)" })
 }
 
 function Test-Elevated {
@@ -126,23 +150,42 @@ function Invoke-Trust($Files) {
 function Invoke-Install($Files) {
     $aliasPath = Join-Path $env:LOCALAPPDATA 'Microsoft\WindowsApps\timetug-dev.exe'
     Get-AppxPackage -Name $script:PackageName | Remove-AppxPackage
-    for ($attempt = 1; $attempt -le 2; $attempt++) {
+
+    # 0x80073D02 (resources the package modifies are in use). On the windows-11-arm runner the first attempt fails every time:
+    # the package brings a newer Windows App Runtime framework than the image has, and updating it needs the shell hosts that
+    # use it (MicrosoftWindows.Client.WebExperience and friends) closed. Stopping their processes is a race, because Windows
+    # starts them again within seconds. So: retry a bounded number of times; from the second attempt ask the deployment engine
+    # itself to shut down the processes that use the packages (-ForceApplicationShutdown, which does it inside the operation, with
+    # no gap for a restart), and also stop the named blockers. A runner that is still blocked after the last attempt fails with
+    # the packages, processes and ActivityId in the message. The final check that the package is installed is unchanged.
+    $maxAttempts = 5
+    $lastDetail = $null
+    $installed = $false
+    for ($attempt = 1; $attempt -le $maxAttempts -and -not $installed; $attempt++) {
+        $parameters = @{ Path = $Files.Package }
+        if ($Files.Dependencies.Count -gt 0) { $parameters.DependencyPath = $Files.Dependencies }
+        if ($attempt -gt 1) { $parameters.ForceApplicationShutdown = $true }
         try {
-            if ($Files.Dependencies.Count -gt 0) { Add-AppxPackage -Path $Files.Package -DependencyPath $Files.Dependencies }
-            else { Add-AppxPackage -Path $Files.Package }
-            break
+            Add-AppxPackage @parameters
+            $installed = $true
         }
         catch {
             $message = $_.Exception.Message
-            # 0x80073D02: another package using the Windows App Runtime is running (the Widgets pack and the Start menu or search
-            # host on the windows-11-arm runner and on the Parallels VM); stop them, they restart by themselves.
-            if ($attempt -eq 1 -and $message -match '0x80073D02') {
-                Write-Host "Install blocked by running apps; stopping them and retrying: $message"
-                Get-Process -ErrorAction SilentlyContinue |
-                    Where-Object { Test-InstallBlocker $_ } |
-                    Stop-Process -Force -ErrorAction SilentlyContinue
-                Start-Sleep -Seconds 3
-                continue
+            if ($message -match '0x80073D02') {
+                $lastDetail = Get-InstallFailureDetail $message
+                if ($attempt -lt $maxAttempts) {
+                    $stopped = Stop-InstallBlockers $lastDetail.Packages
+                    Write-Host "Install attempt $attempt of $maxAttempts blocked (0x80073D02) by: $($lastDetail.Packages -join ', '); ActivityId $($lastDetail.ActivityId); stopped: $($stopped -join ', '); retrying with -ForceApplicationShutdown"
+                    Start-Sleep -Seconds $attempt
+                    continue
+                }
+                $running = @(Get-Process -ErrorAction SilentlyContinue | Where-Object { Test-InstallBlocker $_ $lastDetail.Packages } | ForEach-Object { "$($_.Name)#$($_.Id)" })
+                if ($lastDetail.ActivityId) {
+                    # Best effort: put the deployment log in the job log so nobody has to reproduce it.
+                    try { Get-AppPackageLog -ActivityID $lastDetail.ActivityId -ErrorAction Stop | Select-Object -First 60 | ForEach-Object { Write-Host "  [deployment log] $_" } } catch { Write-Host "  (could not read the deployment log: $($_.Exception.Message))" }
+                }
+                throw ("the package could not be installed after $maxAttempts attempts: 0x80073D02, blocked by package(s) [$($lastDetail.Packages -join ', ')]; " +
+                    "ActivityId [$($lastDetail.ActivityId)] (Get-AppPackageLog -ActivityID <id>); processes still running from them: [$($running -join ', ')]. $message")
             }
             if ($message -match '0x800B010A|0x800B0109|0x800B0100|certificate') {
                 throw "Windows does not trust the package's certificate. Run this script (or -Stage Trust) from an elevated PowerShell first. $message"
