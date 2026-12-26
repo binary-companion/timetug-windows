@@ -64,13 +64,18 @@ if ($MyInvocation.InvocationName -ne '.') {
         Get-AppxPackage -Name $identityName | Remove-AppxPackage
         for ($attempt = 1; $attempt -le 2; $attempt++) {
             try {
-                if ($dependencies.Count -gt 0) { Add-AppxPackage -Path $msix.FullName -DependencyPath $dependencies } else { Add-AppxPackage -Path $msix.FullName }
+                # -ForceApplicationShutdown on every attempt, the first included: the package brings a newer Windows App Runtime than
+                # the runner image has, and registering it needs the shell hosts that use it closed. The deployment engine closes
+                # them inside the operation, so there is no restart race to lose (the same fix as scripts/vm/vm-install.ps1).
+                $parameters = @{ Path = $msix.FullName; ForceApplicationShutdown = $true }
+                if ($dependencies.Count -gt 0) { $parameters.DependencyPath = $dependencies }
+                Add-AppxPackage @parameters
                 break
             }
             catch {
-                # 0x80073D02: a shell host that uses the Windows App Runtime is running; stop it (it restarts by itself) and try once more.
+                # Still blocked after the forced shutdown: stop the shell hosts too (they restart by themselves) and try once more.
                 if ($attempt -eq 1 -and $_.Exception.Message -match '0x80073D02') {
-                    Write-Host 'Install blocked by running apps; stopping them and retrying'
+                    Write-Host 'Install still blocked by running apps (0x80073D02); stopping them and retrying'
                     Get-Process -ErrorAction SilentlyContinue | Where-Object {
                         $_.Path -like '*WebExperience*' -or $_.Path -like '*StartExperiencesApp*' -or $_.Name -in 'StartMenuExperienceHost', 'Widgets', 'WidgetService'
                     } | Stop-Process -Force -ErrorAction SilentlyContinue
