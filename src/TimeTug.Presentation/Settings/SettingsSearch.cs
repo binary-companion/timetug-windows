@@ -25,7 +25,7 @@ public sealed class SettingsSearch
         ("require-attendees", SettingsPane.TugRules),
         ("test-takeover", SettingsPane.TugRules),
         ("skip-all-day", SettingsPane.Calendars),
-        ("dedup-inference", SettingsPane.Calendars),
+        ("dedup-inference", SettingsPane.Ai),
         ("appearance", SettingsPane.Appearance),
         ("popup-card-style", SettingsPane.Appearance),
         ("tray-icon-style", SettingsPane.Appearance),

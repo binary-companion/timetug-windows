@@ -1,3 +1,4 @@
+using TimeTug.Presentation.Inference;
 using TimeTug.Presentation.Engine;
 using Pkg = TimeTug.Engine;
 
@@ -150,6 +151,40 @@ public class EngineClientTests
                 .Which.Should().Be(new Pkg.EngineCommand.ApplySettings { LeadTime = 120, SkipAllDayEvents = false });
             engine.Ids[^1].Should().Be("settings-7");
         }
+    }
+
+    [Fact]
+    public async Task Remote_provider_calls_send_the_engines_commands()
+    {
+        var engine = new FakeEngine();
+        await using var client = new EngineClient(engine);
+
+        await client.RegisterProviderAsync("openai", "openai", "https://api.openai.com/v1/responses", "gpt-6-luna");
+        await client.SetProviderConsentAsync("openai", true);
+        await client.SelectProviderAsync("openai", "gpt-6-luna");
+        await client.TestProviderAsync("openai", "inference-test-1");
+        await client.RemoveProviderAsync("openai");
+
+        engine.Commands.Should().Equal(
+            new Pkg.EngineCommand.RegisterProvider("openai", "openai", 0, "https://api.openai.com/v1/responses", "gpt-6-luna"),
+            new Pkg.EngineCommand.SetProviderConsent("openai", true),
+            new Pkg.EngineCommand.SelectProvider("openai", "gpt-6-luna"),
+            new Pkg.EngineCommand.TestProvider("openai"),
+            new Pkg.EngineCommand.RemoveProvider("openai"));
+        engine.Ids[3].Should().Be("inference-test-1");
+    }
+
+    [Fact]
+    public async Task A_provider_test_answer_is_published()
+    {
+        var engine = new FakeEngine();
+        await using var client = new EngineClient(engine);
+        using var answers = new Collector<ProviderTestResult>(client.ProviderTests);
+        await client.StartAsync();
+
+        engine.Push(new Pkg.EngineEvent.ProviderTested("openai", "succeeded"));
+
+        (await answers.WaitForAsync(1))[0].Should().Be(new ProviderTestResult("openai", "succeeded"));
     }
 
     [Fact]

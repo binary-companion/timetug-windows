@@ -4,6 +4,7 @@ using TimeTug.Platform.Broker;
 using TimeTug.Platform.Tests.Broker;
 using TimeTug.Platform.Credentials;
 using TimeTug.Platform.Http;
+using TimeTug.Platform.Inference;
 using TimeTug.Platform.Tests.Credentials;
 using TimeTug.Presentation.Abstractions;
 using TimeTug.Presentation.Accounts;
@@ -85,6 +86,28 @@ public class WindowsEngineHostTests
         host.Credentials.Should().BeOfType<CredentialLockerStore>();
         host.Http.Should().BeOfType<HttpClientTransport>();
         host.Authorization.Should().BeOfType<CompositeAuthorization>();
+    }
+
+    [Fact]
+    public async Task The_real_services_offer_remote_inference()
+    {
+        using var host = WindowsEngineHost.Create(new NoLauncher(), new NoForms(), new RecordingDiagnostics());
+        host.Should().BeAssignableTo<IRemoteInferenceHost>("the engine opts in only for such a host");
+        host.Should().BeAssignableTo<IRemoteInferenceServices>();
+
+        var act = async () => await host.SendInferenceAsync(new InferenceRequest("nobody", "https://example.test/", new Dictionary<string, string>(), []), default);
+        await act.Should().ThrowAsync<EngineServiceException>();
+    }
+
+    [Fact]
+    public void The_brokered_host_keeps_remote_inference()
+    {
+        using var inner = WindowsEngineHost.Create(new NoLauncher(), new NoForms(), new RecordingDiagnostics());
+        var brokered = new BrokeredEngineHost(inner, null!);
+
+        brokered.Should().BeAssignableTo<IRemoteInferenceHost>();
+        ((IRemoteInferenceServices)brokered).RemoteKeys.Should().BeSameAs(inner.RemoteKeys);
+        ((IRemoteInferenceServices)brokered).RemoteSends.Should().BeSameAs(inner.RemoteSends);
     }
 
     // ---- the brokered capability (phase 6) --------------------------------------------------------------------------------------

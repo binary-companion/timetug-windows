@@ -1,6 +1,7 @@
 #if SELFTEST
 using TimeTug.Presentation.Accounts;
 using TimeTug.Presentation.Engine;
+using TimeTug.Presentation.Inference;
 
 namespace TimeTug.App.SelfTest;
 
@@ -8,9 +9,10 @@ namespace TimeTug.App.SelfTest;
 /// A scripted stand-in for the engine in self-test scenarios: the scenario pushes states, the commands the app sends are
 /// recorded. Adding the kind named in <see cref="ShowFormFor"/> opens the real credential form through the form service.
 /// </summary>
-internal sealed class ScriptedEngineClient(AccountFormService forms) : IEngineClient, IDisposable
+internal sealed class ScriptedEngineClient(AccountFormService forms) : IEngineClient, IRemoteProviderClient, IDisposable
 {
     private readonly Channel<AppState> _state = new(replay: true);
+    private readonly Channel<ProviderTestResult> _tests = new(replay: false);
     private readonly Channel<EngineDiagnosticInfo> _diagnostics = new(replay: false);
     private readonly Channel<TakeoverRequest> _due = new(replay: false);
     private readonly Channel<string> _withdrawn = new(replay: false);
@@ -31,6 +33,18 @@ internal sealed class ScriptedEngineClient(AccountFormService forms) : IEngineCl
     public AppState? Latest => _latest;
 
     public IObservable<AppState> State => _state;
+
+    public IObservable<ProviderTestResult> ProviderTests => _tests;
+
+    public ValueTask RegisterProviderAsync(string providerId, string protocol, string endpoint, string modelId) => ValueTask.CompletedTask;
+
+    public ValueTask SetProviderConsentAsync(string providerId, bool granted) => ValueTask.CompletedTask;
+
+    public ValueTask SelectProviderAsync(string? providerId, string? modelId) => ValueTask.CompletedTask;
+
+    public ValueTask RemoveProviderAsync(string providerId) => ValueTask.CompletedTask;
+
+    public ValueTask TestProviderAsync(string providerId, string commandId) => ValueTask.CompletedTask;
 
     public IObservable<TakeoverRequest> TakeoversDue => _due;
 

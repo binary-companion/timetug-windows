@@ -18,7 +18,7 @@ public class CalendarsViewModelTests
         HiddenCalendarKeys = new HashSet<string>(hidden ?? [], StringComparer.Ordinal),
     };
 
-    private static CalendarsViewModel Model(SettingsPaneRig rig, bool inferenceSupported = true) => new(rig.Engine, rig.Client, rig.Ui, rig.Text, inferenceSupported);
+    private static CalendarsViewModel Model(SettingsPaneRig rig) => new(rig.Engine, rig.Client, rig.Ui, rig.Text);
 
     private static IReadOnlyList<CalendarRowView> Rows(CalendarsViewModel m) => [.. m.Sections.SelectMany(s => s.Groups).SelectMany(g => g.Rows)];
 
@@ -151,7 +151,6 @@ public class CalendarsViewModelTests
 
         Rows(model).Single(r => r.Title == "Work").HighlightId.Should().Be("calendar:google-g1/work");
         CalendarsViewModel.Ids.SkipAllDay.Should().Be("skip-all-day");
-        CalendarsViewModel.Ids.Inference.Should().Be("dedup-inference");
     }
 
     // ---- Tug per calendar and for a group ---------------------------------------------------------------------------------
@@ -362,130 +361,6 @@ public class CalendarsViewModelTests
         var patch = rig.Received.Should().ContainSingle().Subject;
         (patch.SkipAllDayEvents, patch.InferenceEnabled, patch.HiddenCalendarKeys, patch.TakeoverCalendarKeys).Should().Be((false, null, null, null));
         model.SkipAllDay.Should().BeFalse();
-    }
-
-    [Fact]
-    public async Task The_inference_switch_patches_one_field_when_it_can_run()
-    {
-        using var rig = new SettingsPaneRig(With(), Basic);
-        using var model = Model(rig);
-        model.InferenceSwitchEnabled.Should().BeTrue();
-
-        await model.SetInferenceAsync(true);
-
-        var patch = rig.Received.Should().ContainSingle().Subject;
-        (patch.InferenceEnabled, patch.SkipAllDayEvents).Should().Be((true, null));
-        model.InferenceIsOn.Should().BeTrue();
-    }
-
-    [Theory]
-    [InlineData(InferenceAvailability.NoEngine, null, "No on-device model is available on this PC. Using rules only.")]
-    [InlineData(InferenceAvailability.Unavailable, "model missing", "The on-device model isn’t available (model missing). Using rules only.")]
-    [InlineData(InferenceAvailability.NotOnDevice, null, "That engine doesn’t run on your device, so it isn’t used. Using rules only.")]
-    public async Task When_inference_cannot_run_the_switch_is_off_and_disabled_and_the_status_says_why(InferenceAvailability availability, string? reason, string text)
-    {
-        using var rig = new SettingsPaneRig(With() with { InferenceEnabled = true }, Basic) { Inference = availability, InferenceReason = reason };
-        rig.Publish();
-        using var model = Model(rig);
-
-        model.InferenceSwitchEnabled.Should().BeFalse();
-        model.InferenceIsOn.Should().BeFalse("the stored value stays, but the switch shows what actually runs");
-        model.InferenceStatusText.Should().Be(text);
-
-        await model.SetInferenceAsync(true);
-        await model.SetInferenceAsync(false);
-
-        rig.Received.Should().BeEmpty("nothing is persisted from a disabled switch");
-        rig.Settings.InferenceEnabled.Should().BeTrue("the engine's stored value is left alone");
-    }
-
-    [Fact]
-    public async Task A_pc_with_no_text_generator_keeps_the_switch_disabled_even_while_the_engine_says_only_disabled()
-    {
-        using var rig = new SettingsPaneRig(With(), Basic);
-        using var model = Model(rig, inferenceSupported: false);
-
-        model.InferenceSwitchEnabled.Should().BeFalse();
-        model.InferenceIsOn.Should().BeFalse();
-        model.InferenceStatusText.Should().Be("No on-device model is available on this PC. Using rules only.");
-        await model.SetInferenceAsync(true);
-        rig.Received.Should().BeEmpty();
-    }
-
-    [Fact]
-    public void An_active_engine_is_named_and_a_disabled_one_says_nothing()
-    {
-        using var rig = new SettingsPaneRig(With() with { InferenceEnabled = true }, Basic) { Inference = InferenceAvailability.Active, InferenceEngine = "Phi" };
-        rig.Publish();
-        using var model = Model(rig);
-
-        model.InferenceStatusText.Should().Be("Using Phi.");
-        model.InferenceIsOn.Should().BeTrue();
-
-        rig.Inference = InferenceAvailability.Disabled;
-        rig.Set(rig.Settings with { InferenceEnabled = false });
-
-        model.InferenceStatusText.Should().BeNull();
-        model.InferenceIsOn.Should().BeFalse();
-    }
-
-    [Fact]
-    public void The_explanation_says_it_runs_on_this_pc()
-    {
-        using var rig = new SettingsPaneRig(With(), Basic);
-        using var model = Model(rig);
-
-        model.InferenceExplanation.Should().Contain("runs on your PC").And.NotContain("Mac").And.NotContain("Apple");
-    }
-
-    // ---- forgetting learned corrections ---------------------------------------------------------------------------------------
-
-    [Fact]
-    public async Task Forgetting_asks_first_and_sends_only_after_the_confirmation()
-    {
-        using var rig = new SettingsPaneRig(With() with { InferenceEnabled = true }, Basic) { Inference = InferenceAvailability.Active };
-        rig.Publish();
-        using var model = Model(rig);
-        model.ShowForget.Should().BeTrue();
-        model.ConfirmForget.Should().BeFalse();
-
-        model.BeginForget();
-
-        model.ConfirmForget.Should().BeTrue();
-        rig.Engine.Sent.Should().BeEmpty("asking sends nothing");
-
-        await model.ForgetLearnedCorrectionsAsync();
-
-        rig.Engine.Sent.Should().Equal("forget");
-        model.ConfirmForget.Should().BeFalse();
-    }
-
-    [Fact]
-    public async Task Cancelling_the_question_forgets_nothing()
-    {
-        using var rig = new SettingsPaneRig(With() with { InferenceEnabled = true }, Basic) { Inference = InferenceAvailability.Active };
-        rig.Publish();
-        using var model = Model(rig);
-
-        model.BeginForget();
-        model.CancelForget();
-        await model.ForgetLearnedCorrectionsAsync();
-
-        model.ConfirmForget.Should().BeFalse();
-        rig.Engine.Sent.Should().BeEmpty();
-    }
-
-    [Fact]
-    public void The_forget_button_shows_only_while_inference_is_on_and_can_run()
-    {
-        using var off = new SettingsPaneRig(With(), Basic);
-        using var offModel = Model(off);
-        offModel.ShowForget.Should().BeFalse();
-
-        using var unavailable = new SettingsPaneRig(With() with { InferenceEnabled = true }, Basic) { Inference = InferenceAvailability.NoEngine };
-        unavailable.Publish();
-        using var unavailableModel = Model(unavailable);
-        unavailableModel.ShowForget.Should().BeFalse();
     }
 
     // ---- refusals ------------------------------------------------------------------------------------------------------------------

@@ -296,6 +296,9 @@ internal sealed class EngineRig : IAsyncDisposable
                 // The Settings window remembers its place in memory, not in the package's real settings.
                 services.AddSingleton<IPresentationSettingsStore>(new MemoryPresentationSettingsStore());
                 services.AddSingleton<TimeTug.Presentation.Accounts.IWindowsAccountDismissalStore>(Dismissals);
+                // The person's AI choices are kept in memory too.
+                services.AddSingleton<TimeTug.Presentation.Inference.IRemoteInferencePreferences>(
+                    new TimeTug.Platform.Settings.LocalSettingsRemoteInferencePreferences(new Dictionary<string, object>()));
                 services.AddSingleton<IEngineClient>(sp => new RecordingEngineClient(sp.GetRequiredService<EngineClient>()));
             },
             withTray: false);

@@ -58,7 +58,6 @@ internal static class SettingsCalendarsScenario
         var main = state.CalendarGroups.SelectMany(g => g.Calendars).Select(c => c.Key).Order().ToList();
         run.Check(main.SequenceEqual(Ordinary.Order()), "six ordinary calendars are listed: " + string.Join(", ", main));
         run.Check(state.SystemCalendars.Select(c => c.Key).Order().SequenceEqual(new[] { Birthdays, Holidays }.Order()), "the holiday feed and the birthdays are set apart: " + string.Join(", ", state.SystemCalendars.Select(c => c.Key)));
-        run.Info($"inference before any change: {state.Inference} (stored {state.Settings.InferenceEnabled}), reason '{state.InferenceReason}'");
 
         var window = await rig.OpenSettingsAsync(SettingsPane.Calendars);
         run.Check(window is not null, "the Settings window opens on Calendars");
@@ -77,8 +76,6 @@ internal static class SettingsCalendarsScenario
         run.Check(page.ControlsOf(Me)!.Value.Tug.IsOn && !page.ControlsOf(Team)!.Value.Tug.IsOn, "Tug is on for the calendar the engine's settings opt in, and off for the others");
         run.Check(page.ControlsOf(Me)!.Value.Show.IsChecked == true && page.ControlsOf(Cafe)!.Value.Show.IsChecked == true, "every calendar is shown");
         run.Check(page.SkipToggle.IsOn, "skip all-day events is on, as the engine has it");
-        run.Check(!page.InferenceToggle.IsEnabled && !page.InferenceToggle.IsOn, "the inference switch is disabled and off");
-        run.Check(page.InferenceStatusText.Text == "No on-device model is available on this PC. Using rules only.", "and says why: " + page.InferenceStatusText.Text);
         await rig.Settle(1200);
         await run.ShotAsync(window, "calendars-default");
 
@@ -131,18 +128,9 @@ internal static class SettingsCalendarsScenario
         run.Check(await rig.WaitFor(() => rig.Latest is { Settings.SkipAllDayEvents: false }), "skip all-day events off reaches the engine");
         page.SkipToggle.IsOn = true;
         run.Check(await rig.WaitFor(() => rig.Latest is { Settings.SkipAllDayEvents: true }), "and back on");
-        run.Check(rig.Latest is { Settings.InferenceEnabled: false }, "the engine's stored inference value is untouched");
         page.ScrollArea.ChangeView(null, page.ScrollArea.ScrollableHeight, null, disableAnimation: true);
         await rig.Settle(1200);
         await run.ShotAsync(window, "calendars-options");
-
-        // What the engine reports once the switch is on (the app never turns it on: the switch is disabled), then back off.
-        await rig.Client.ApplySettingsAsync(new EngineSettingsPatch { InferenceEnabled = true });
-        await rig.WaitFor(() => rig.Latest is { Settings.InferenceEnabled: true });
-        await rig.Settle(500);
-        run.Info($"inference with the stored switch on: {rig.Latest?.Inference}, reason '{rig.Latest?.InferenceReason}'");
-        await rig.Client.ApplySettingsAsync(new EngineSettingsPatch { InferenceEnabled = false });
-        await rig.WaitFor(() => rig.Latest is { Settings.InferenceEnabled: false });
 
         // ---- every control is named ------------------------------------------------------------------------------------------------------
         run.Check(ScenarioUi.Unnamed(window).Count == 0, "every control has a name: " + string.Join(", ", ScenarioUi.Unnamed(window)));

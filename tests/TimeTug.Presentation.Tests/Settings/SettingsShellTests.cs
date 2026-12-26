@@ -37,11 +37,11 @@ public class SettingsShellTests
     [Fact]
     public void The_panes_are_the_macs_in_the_macs_order_with_the_macs_titles()
     {
-        Enum.GetValues<SettingsPane>().Should().Equal(SettingsPane.General, SettingsPane.Appearance, SettingsPane.Accounts, SettingsPane.Calendars, SettingsPane.TugRules);
+        Enum.GetValues<SettingsPane>().Should().Equal(SettingsPane.General, SettingsPane.Appearance, SettingsPane.Accounts, SettingsPane.Calendars, SettingsPane.Ai, SettingsPane.TugRules);
         using var shell = Shell();
 
         shell.Panes.Select(p => p.Pane).Should().Equal(Enum.GetValues<SettingsPane>());
-        shell.Panes.Select(p => p.Title).Should().Equal("General", "Appearance", "Accounts", "Calendars", "Tug Rules");
+        shell.Panes.Select(p => p.Title).Should().Equal("General", "Appearance", "Accounts", "Calendars", "AI", "Tug Rules");
         Enum.GetValues<GeneralDestination>().Should().Equal(GeneralDestination.About, GeneralDestination.SoftwareUpdate);
     }
 

@@ -82,6 +82,7 @@ internal static class SelfTestRunner
         [SettingsShellScenario.Name] = SettingsShellScenario.RunAsync,
         [SettingsTugRulesScenario.Name] = SettingsTugRulesScenario.RunAsync,
         [SettingsCalendarsScenario.Name] = SettingsCalendarsScenario.RunAsync,
+        [SettingsAiScenario.Name] = SettingsAiScenario.RunAsync,
         [SettingsAccountsScenario.Name] = SettingsAccountsScenario.RunAsync,
         [SettingsGeneralScenario.Name] = SettingsGeneralScenario.RunAsync,
         [SettingsAppearanceScenario.Name] = SettingsAppearanceScenario.RunAsync,

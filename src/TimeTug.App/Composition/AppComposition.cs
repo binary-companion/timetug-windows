@@ -16,6 +16,7 @@ using TimeTug.Platform.Chip;
 using TimeTug.Platform.Clipboard;
 using TimeTug.Platform.Diagnostics;
 using TimeTug.Platform.Hotkey;
+using TimeTug.Platform.Inference;
 using TimeTug.Platform.JumpList;
 using TimeTug.Platform.OsState;
 using TimeTug.Platform.Settings;
@@ -28,6 +29,7 @@ using TimeTug.Presentation.Chip;
 using TimeTug.Presentation.Diagnostics;
 using TimeTug.Presentation.Engine;
 using TimeTug.Presentation.Flyout;
+using TimeTug.Presentation.Inference;
 using TimeTug.Presentation.JumpList;
 using TimeTug.Presentation.Settings;
 using TimeTug.Presentation.Startup;
@@ -76,7 +78,9 @@ internal static class AppComposition
         services.AddSingleton<IEngineHost>(sp => WindowsEngineHost.Create(
             new SystemBrowserLauncher(), sp.GetRequiredService<IAccountFormService>(), sp.GetRequiredService<IDiagnostics>(),
             MicrosoftClientId(sp.GetRequiredService<EngineStartup>()), sp.GetRequiredService<IBrokerParentWindow>(), sp.GetRequiredService<IBrokerSignInIntent>(),
-            localizer: sp.GetRequiredService<ILocalizer>(), returnNotifier: sp.GetRequiredService<ISignInReturnNotifier>()));
+            localizer: sp.GetRequiredService<ILocalizer>(), returnNotifier: sp.GetRequiredService<ISignInReturnNotifier>(),
+            // The count of requests to an external AI service today survives a restart.
+            usage: Windows.Storage.ApplicationData.Current.LocalSettings.Values));
         services.AddSingleton<Pkg.IEngine>(sp =>
         {
             var startup = sp.GetRequiredService<EngineStartup>();
@@ -93,6 +97,17 @@ internal static class AppComposition
         });
         services.AddSingleton(sp => new EngineClient(sp.GetRequiredService<Pkg.IEngine>(), sp.GetRequiredService<IDiagnostics>(), sp.GetRequiredService<ILocalizer>()));
         services.AddSingleton<IEngineClient>(sp => sp.GetRequiredService<EngineClient>());
+
+        // ---- an external AI service for duplicate meetings (the person's choice, key and consent) ----------------------------
+        services.AddSingleton<IRemoteProviderClient>(sp => (IRemoteProviderClient)sp.GetRequiredService<IEngineClient>());
+        services.AddSingleton<IRemoteInferencePreferences>(sp => LocalSettingsRemoteInferencePreferences.ForCurrentPackage(sp.GetRequiredService<IDiagnostics>()));
+        services.AddSingleton(sp =>
+        {
+            var remote = sp.GetRequiredService<IEngineHost>() as IRemoteInferenceServices ?? UnavailableRemoteInference.Instance;
+            return new RemoteInferenceController(
+                sp.GetRequiredService<IEngineClient>(), sp.GetRequiredService<IRemoteProviderClient>(), sp.GetRequiredService<IRemoteInferencePreferences>(),
+                remote.RemoteKeys, remote.RemoteSends, sp.GetRequiredService<TimeProvider>(), sp.GetRequiredService<IDiagnostics>());
+        });
 
         // ---- settings: the engine's (patches the engine persists) and the app's own presentation preferences -----------------
         services.AddSingleton<ISettingsClient>(sp => new SettingsClient(sp.GetRequiredService<IEngineClient>(), sp.GetRequiredService<TimeProvider>()));
@@ -204,9 +219,10 @@ internal static class AppComposition
             tugRules: () => new TugRulesViewModel(
                 sp.GetRequiredService<IEngineClient>(), sp.GetRequiredService<ISettingsClient>(), sp.GetRequiredService<IUiDispatcher>(), sp.GetRequiredService<ILocalizer>()),
             calendars: () => new CalendarsViewModel(
+                sp.GetRequiredService<IEngineClient>(), sp.GetRequiredService<ISettingsClient>(), sp.GetRequiredService<IUiDispatcher>(), sp.GetRequiredService<ILocalizer>()),
+            ai: () => new AiViewModel(
                 sp.GetRequiredService<IEngineClient>(), sp.GetRequiredService<ISettingsClient>(), sp.GetRequiredService<IUiDispatcher>(), sp.GetRequiredService<ILocalizer>(),
-                // Windows 1.0 registers no on-device text generator (WindowsEngineHost.TextGenerator is null); phase 8 changes this.
-                inferenceSupported: false),
+                sp.GetRequiredService<RemoteInferenceController>()),
             accounts: () => new AccountsViewModel(
                 sp.GetRequiredService<IEngineClient>(), sp.GetRequiredService<IUiDispatcher>(), sp.GetRequiredService<ILocalizer>(), sp.GetRequiredService<TimeProvider>())
             {
