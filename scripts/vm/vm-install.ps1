@@ -154,9 +154,10 @@ function Invoke-Install($Files) {
     # 0x80073D02 (resources the package modifies are in use). On the windows-11-arm runner the first attempt fails every time:
     # the package brings a newer Windows App Runtime framework than the image has, and updating it needs the shell hosts that
     # use it (MicrosoftWindows.Client.WebExperience and friends) closed. Stopping their processes is a race, because Windows
-    # starts them again within seconds. So: retry a bounded number of times; from the second attempt ask the deployment engine
-    # itself to shut down the processes that use the packages (-ForceApplicationShutdown, which does it inside the operation, with
-    # no gap for a restart), and also stop the named blockers. A runner that is still blocked after the last attempt fails with
+    # starts them again within seconds. So: ask the deployment engine itself to shut down the processes that use the packages
+    # (-ForceApplicationShutdown, which does it inside the operation, with no gap for a restart) on every attempt, including the
+    # first, and also stop the named blockers. The bounded retry stays as a safety net for a runner that is still blocked after
+    # the shutdown; a runner that is still blocked after the last attempt fails with
     # the packages, processes and ActivityId in the message. The final check that the package is installed is unchanged.
     $maxAttempts = 5
     $lastDetail = $null
@@ -164,7 +165,8 @@ function Invoke-Install($Files) {
     for ($attempt = 1; $attempt -le $maxAttempts -and -not $installed; $attempt++) {
         $parameters = @{ Path = $Files.Package }
         if ($Files.Dependencies.Count -gt 0) { $parameters.DependencyPath = $Files.Dependencies }
-        if ($attempt -gt 1) { $parameters.ForceApplicationShutdown = $true }
+        # On every attempt, the first included: this is what closes the dependents inside the deployment operation.
+        $parameters.ForceApplicationShutdown = $true
         try {
             Add-AppxPackage @parameters
             $installed = $true
@@ -175,7 +177,7 @@ function Invoke-Install($Files) {
                 $lastDetail = Get-InstallFailureDetail $message
                 if ($attempt -lt $maxAttempts) {
                     $stopped = Stop-InstallBlockers $lastDetail.Packages
-                    Write-Host "Install attempt $attempt of $maxAttempts blocked (0x80073D02) by: $($lastDetail.Packages -join ', '); ActivityId $($lastDetail.ActivityId); stopped: $($stopped -join ', '); retrying with -ForceApplicationShutdown"
+                    Write-Host "Install attempt $attempt of $maxAttempts blocked (0x80073D02) by: $($lastDetail.Packages -join ', '); ActivityId $($lastDetail.ActivityId); stopped: $($stopped -join ', '); retrying"
                     Start-Sleep -Seconds $attempt
                     continue
                 }
