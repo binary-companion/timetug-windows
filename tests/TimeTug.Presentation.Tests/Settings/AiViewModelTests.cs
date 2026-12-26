@@ -109,6 +109,20 @@ public class AiViewModelTests
     }
 
     [Fact]
+    public async Task A_test_that_cannot_read_the_key_says_so_and_can_be_tried_again()
+    {
+        using var rig = new RemoteRig(inferenceEnabled: true, RemoteRig.Consented);
+        rig.Keys.Keys["openai"] = Secret;
+        using var model = Model(rig);
+        rig.Keys.BrokenReads = true;
+
+        await model.TestAsync("my-model");
+
+        model.IsTesting.Should().BeFalse();
+        model.Message.Should().Be("OpenAI couldn’t be tested on this PC.");
+    }
+
+    [Fact]
     public async Task Testing_saves_the_typed_model_and_says_how_it_went()
     {
         using var rig = new RemoteRig(inferenceEnabled: true, RemoteRig.Consented);

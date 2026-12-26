@@ -379,6 +379,7 @@
   <data name="Ai_Result_TimedOut" xml:space="preserve"><value>{0} took too long to answer.</value></data>
   <data name="Ai_Result_BadReply" xml:space="preserve"><value>{0} answered in a form TimeTug can’t use. Check the model name.</value></data>
   <data name="Ai_Result_ProviderError" xml:space="preserve"><value>{0} returned an error. Check the model name and your account.</value></data>
+  <data name="Ai_TestFailed" xml:space="preserve"><value>{0} couldn’t be tested on this PC.</value></data>
   <data name="Ai_Forget" xml:space="preserve"><value>Forget learned corrections</value></data>
   <data name="Ai_ForgetTitle" xml:space="preserve"><value>Forget learned corrections?</value></data>
   <data name="Ai_ForgetBody" xml:space="preserve"><value>TimeTug will forget what it learned from the meetings you merged and separated. This cannot be undone.</value></data>

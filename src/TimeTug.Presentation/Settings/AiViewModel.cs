@@ -208,15 +208,26 @@ public sealed class AiViewModel : ObservableObject, IDisposable
             Message = null;
             IsTesting = true;
         });
-        var result = await _remote.TestAsync().ConfigureAwait(false);
-        OnUi(() =>
+        var found = "Ai_TestFailed";
+        try
         {
-            IsTesting = false;
-            if (_remote.Provider == provider)
+            found = "Ai_Result_" + await _remote.TestAsync().ConfigureAwait(false);
+        }
+        catch (Exception e) when (e is not OperationCanceledException)
+        {
+            // The words only: an exception's text could repeat the key.
+        }
+        finally
+        {
+            OnUi(() =>
             {
-                Message = _text.Format("Ai_Result_" + result, provider.DisplayName);
-            }
-        });
+                IsTesting = false;
+                if (_remote.Provider == provider)
+                {
+                    Message = _text.Format(found, provider.DisplayName);
+                }
+            });
+        }
     }
 
     public void BeginForget() => ConfirmForget = true;

@@ -101,7 +101,11 @@ internal sealed class MemoryRemoteKeys : IRemoteKeyStore
 
     public bool Broken { get; set; }
 
-    public ValueTask<bool> HasKeyAsync(string providerId) => ValueTask.FromResult(Keys.ContainsKey(providerId));
+    public bool BrokenReads { get; set; }
+
+    public ValueTask<bool> HasKeyAsync(string providerId) => BrokenReads
+        ? ValueTask.FromException<bool>(new InvalidDataException("vault is off: sk-secret"))
+        : ValueTask.FromResult(Keys.ContainsKey(providerId));
 
     public ValueTask SaveAsync(string providerId, string key)
     {
