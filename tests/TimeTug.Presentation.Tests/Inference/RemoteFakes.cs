@@ -18,10 +18,23 @@ internal sealed class FakeRemoteProviders : IRemoteProviderClient
 
     public Action<string?>? OnTest { get; set; }
 
+    /// <summary>The command that throws instead of being taken.</summary>
+    public string? FailOn { get; set; }
+
+    /// <summary>A registration does not finish until this does.</summary>
+    public TaskCompletionSource? HoldRegister { get; set; }
+
     public IObservable<ProviderTestResult> ProviderTests => _tests;
 
-    public ValueTask RegisterProviderAsync(string providerId, string protocol, string endpoint, string modelId) =>
-        Record($"register {providerId} {protocol} {endpoint} {modelId}");
+    public async ValueTask RegisterProviderAsync(string providerId, string protocol, string endpoint, string modelId)
+    {
+        await Record($"register {providerId} {protocol} {endpoint} {modelId}");
+        if (HoldRegister is { } hold)
+        {
+            HoldRegister = null;
+            await hold.Task;
+        }
+    }
 
     public ValueTask SetProviderConsentAsync(string providerId, bool granted) => Record($"consent {providerId} {granted}");
 
@@ -46,6 +59,11 @@ internal sealed class FakeRemoteProviders : IRemoteProviderClient
 
     private ValueTask Record(string what)
     {
+        if (what == FailOn)
+        {
+            throw new InvalidOperationException("the engine did not take it");
+        }
+
         Sent.Add(what);
         return ValueTask.CompletedTask;
     }
@@ -118,8 +136,9 @@ internal sealed class FakeSendLog : IRemoteSendLog
 /// <summary>The controller over a scripted engine: <see cref="SettingsPaneRig"/> publishes states, the fakes record commands.</summary>
 internal sealed class RemoteRig : IDisposable
 {
-    public RemoteRig(bool inferenceEnabled = false, Action<MemoryInferencePreferences>? before = null)
+    public RemoteRig(bool inferenceEnabled = false, Action<MemoryInferencePreferences>? before = null, string? failOn = null)
     {
+        Providers.FailOn = failOn;
         Pane = new SettingsPaneRig(EngineSettingsView.Defaults with { InferenceEnabled = inferenceEnabled });
         before?.Invoke(Preferences);
         Controller = new RemoteInferenceController(Pane.Engine, Providers, Preferences, Keys, Log, Time);

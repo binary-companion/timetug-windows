@@ -76,6 +76,50 @@ public class RemoteInferenceControllerTests
     }
 
     [Fact]
+    public async Task A_withdrawal_the_engine_did_not_take_is_sent_again()
+    {
+        using var rig = new RemoteRig(inferenceEnabled: true, RemoteRig.Consented);
+        rig.Providers.FailOn = "consent openai False";
+        await rig.Controller.SetConsentAsync(false);
+        rig.Providers.FailOn = null;
+        rig.Providers.Sent.Clear();
+
+        rig.SetEnabled(false);
+
+        rig.Providers.Sent.Take(2).Should().Equal("consent openai False", "remove openai");
+    }
+
+    [Fact]
+    public void Nothing_is_selected_until_the_engine_has_taken_the_consent_and_it_is_sent_again()
+    {
+        using var rig = new RemoteRig(inferenceEnabled: true, RemoteRig.Consented, failOn: "consent openai True");
+        rig.Providers.Sent.Should().Equal(Register);
+        rig.Providers.FailOn = null;
+        rig.Providers.Sent.Clear();
+
+        rig.SetEnabled(false);
+        rig.SetEnabled(true);
+
+        rig.Providers.Sent.Should().Equal("consent openai True", "select openai gpt-6-luna");
+    }
+
+    [Fact]
+    public async Task A_provider_left_while_it_was_being_registered_is_neither_consented_nor_selected()
+    {
+        using var rig = new RemoteRig(inferenceEnabled: true, p => p.SetConsent("openai", true));
+        var hold = new TaskCompletionSource();
+        rig.Providers.HoldRegister = hold;
+        var first = rig.Controller.ChooseAsync("openai");
+        var second = rig.Controller.ChooseAsync(null);
+
+        hold.SetResult();
+        await first;
+        await second;
+
+        rig.Providers.Sent.Should().Equal(Register, "consent openai False", "remove openai");
+    }
+
+    [Fact]
     public async Task Withdrawing_consent_removes_the_provider_at_once()
     {
         using var rig = new RemoteRig(inferenceEnabled: true, RemoteRig.Consented);

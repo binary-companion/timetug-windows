@@ -188,8 +188,14 @@ public sealed partial class AiPage : UserControl
     private async void OnSaveKey(object sender, RoutedEventArgs e)
     {
         var key = KeyBox.Password;
-        KeyBox.Password = string.Empty;
-        await ChangeAsync(() => _model.SaveKeyAsync(key));
+        await ChangeAsync(async () =>
+        {
+            // The box is emptied only once the key is stored, so a failure does not lose what was typed.
+            if (await _model.SaveKeyAsync(key) && KeyBox.Password == key)
+            {
+                KeyBox.Password = string.Empty;
+            }
+        });
     }
 
     private async void OnRemoveKey(object sender, RoutedEventArgs e) => await ChangeAsync(_model.RemoveKeyAsync);

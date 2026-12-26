@@ -68,7 +68,7 @@ public class AiViewModelTests
         model.CanTest.Should().BeFalse();
 
         await model.SetConsentAsync(true);
-        await model.SaveKeyAsync(" " + Secret + " ");
+        (await model.SaveKeyAsync(" " + Secret + " ")).Should().BeTrue();
 
         rig.Keys.Keys["openai"].Should().Be(Secret);
         model.Consented.Should().BeTrue();
@@ -102,7 +102,7 @@ public class AiViewModelTests
         await model.ChooseAsync(2);
         rig.Keys.Broken = true;
 
-        await model.SaveKeyAsync(Secret);
+        (await model.SaveKeyAsync(Secret)).Should().BeFalse("the page keeps what was typed");
 
         model.Message.Should().Be("The key couldn’t be saved on this PC.");
         model.HasKey.Should().BeFalse();

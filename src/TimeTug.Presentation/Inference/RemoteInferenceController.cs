@@ -26,6 +26,7 @@ public sealed class RemoteInferenceController : IDisposable
     private (RemoteProvider Provider, string Model)? _registered;
     private volatile bool _started;
     private volatile bool _enabled;
+    private bool _consented;
     private bool _selected;
     private int _tests;
 
@@ -170,6 +171,10 @@ public sealed class RemoteInferenceController : IDisposable
     private string ModelOf(RemoteProvider provider) =>
         _preferences.Model(provider.Id)?.Trim() is { Length: > 0 } model ? model : provider.DefaultModel;
 
+    /// <summary>The provider and model the person wants the engine to have now, or null.</summary>
+    private (RemoteProvider Provider, string Model)? Wanted() =>
+        Provider is { } provider && _preferences.IsConsented(provider.Id) ? (provider, ModelOf(provider)) : null;
+
     private void OnState(AppState state)
     {
         var enabled = state.Settings.InferenceEnabled;
@@ -193,29 +198,35 @@ public sealed class RemoteInferenceController : IDisposable
                 return;
             }
 
-            (RemoteProvider Provider, string Model)? wanted = Provider is { } provider && _preferences.IsConsented(provider.Id)
-                ? (provider, ModelOf(provider))
-                : null;
-            if (_registered != wanted)
+            // What is remembered changes only after the engine took the command, so a command that fails is sent again next time. After
+            // each wait the person's choice is read again: a later apply is already queued behind this one for whatever it is now.
+            var wanted = Wanted();
+            if (_registered is var (old, _) && _registered != wanted)
             {
-                if (_registered is var (old, _))
-                {
-                    _registered = null;
-                    _selected = false;
-                    // Consent goes first: that alone stops anything being sent, whatever the removal does.
-                    await _providers.SetProviderConsentAsync(old.Id, false).ConfigureAwait(false);
-                    await _providers.RemoveProviderAsync(old.Id).ConfigureAwait(false);
-                }
+                // Consent goes first: that alone stops anything being sent, whatever the removal does.
+                await _providers.SetProviderConsentAsync(old.Id, false).ConfigureAwait(false);
+                _consented = false;
+                await _providers.RemoveProviderAsync(old.Id).ConfigureAwait(false);
+                _registered = null;
+                _selected = false;
+            }
 
-                if (wanted is var (next, model))
+            if (wanted is var (next, model) && Wanted() == wanted)
+            {
+                if (_registered is null)
                 {
                     await _providers.RegisterProviderAsync(next.Id, next.Protocol, next.Endpoint, model).ConfigureAwait(false);
                     _registered = wanted;
+                }
+
+                if (!_consented && Wanted() == wanted)
+                {
                     await _providers.SetProviderConsentAsync(next.Id, true).ConfigureAwait(false);
+                    _consented = true;
                 }
             }
 
-            if (_enabled && _registered is var (current, currentModel) && !_selected)
+            if (_enabled && _consented && !_selected && _registered is var (current, currentModel) && _registered == Wanted())
             {
                 await _providers.SelectProviderAsync(current.Id, currentModel).ConfigureAwait(false);
                 _selected = true;

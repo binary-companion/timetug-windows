@@ -188,15 +188,9 @@ public sealed class AiViewModel : ObservableObject, IDisposable
 
     public Task SetModelAsync(string model) => model.Trim() == ModelName ? Task.CompletedTask : ChangeRemoteAsync(() => _remote.SetModelAsync(model));
 
-    public async Task SaveKeyAsync(string key)
-    {
-        if (string.IsNullOrWhiteSpace(key))
-        {
-            return;
-        }
-
-        await ChangeKeyAsync(() => _remote.SaveKeyAsync(key), "Ai_KeyNotSaved").ConfigureAwait(false);
-    }
+    /// <summary>True when the key was stored.</summary>
+    public async Task<bool> SaveKeyAsync(string key) =>
+        !string.IsNullOrWhiteSpace(key) && await ChangeKeyAsync(() => _remote.SaveKeyAsync(key), "Ai_KeyNotSaved").ConfigureAwait(false);
 
     public Task RemoveKeyAsync() => ChangeKeyAsync(_remote.RemoveKeyAsync, "Ai_KeyNotRemoved");
 
@@ -265,7 +259,7 @@ public sealed class AiViewModel : ObservableObject, IDisposable
         await applying.ConfigureAwait(false);
     }
 
-    private async Task ChangeKeyAsync(Func<Task> change, string failed)
+    private async Task<bool> ChangeKeyAsync(Func<Task> change, string failed)
     {
         string? message = null;
         try
@@ -280,6 +274,7 @@ public sealed class AiViewModel : ObservableObject, IDisposable
 
         await RefreshKeyAsync().ConfigureAwait(false);
         OnUi(() => Message = message);
+        return message is null;
     }
 
     /// <summary>Looks up whether a key is saved; the key itself is never read back.</summary>
