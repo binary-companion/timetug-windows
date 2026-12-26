@@ -24,7 +24,7 @@ namespace TimeTug.App.SelfTest.Scenarios;
 /// <summary>
 /// Scenario <c>settings-shell</c>: the real app shell with the engine, the OS state and the presentation store scripted, and the real Settings
 /// window. It checks, in the order a person meets them: the tray's Settings row and the flyout's gear open the window once (a second request
-/// focuses it); the five panes open in the Mac's order and each is named; General's hub drills into About and back; the search finds a
+/// focuses it); the six panes open in the Mac's order and each is named; General's hub drills into About and back; the search finds a
 /// control, a keyword and a calendar (scripted names only), offers "No results", reveals the pane and tints the control for 1.5 s, fading
 /// unless motion is reduced; the window comes back where it was left and an off-screen place is discarded; every control has a name; quitting
 /// closes the window. It also tries the Windows Community Toolkit's settings controls (card, expander) under this Windows App SDK.
@@ -106,10 +106,10 @@ internal static class SettingsShellScenario
         run.Check(factory.Created == 1 && settings.IsOpen, "a second Settings request focuses the open window instead of making another: " + factory.Created);
         await run.ShotAsync(window, "general");
 
-        // ---- 2. the five panes -------------------------------------------------------------------------------------------
-        var expected = new[] { "General", "Appearance", "Accounts", "Calendars", "Tug Rules" };
+        // ---- 2. the six panes --------------------------------------------------------------------------------------------
+        var expected = new[] { "General", "Appearance", "Accounts", "Calendars", "AI", "Tug Rules" };
         var items = window.Navigation.MenuItems.OfType<NavigationViewItem>().ToList();
-        run.Check(items.Select(i => i.Content as string).SequenceEqual(expected), "the navigation lists the five panes in the Mac's order: " + string.Join(", ", items.Select(i => i.Content)));
+        run.Check(items.Select(i => i.Content as string).SequenceEqual(expected), "the navigation lists the six panes in the Mac's order: " + string.Join(", ", items.Select(i => i.Content)));
         run.Check(items.All(i => AutomationProperties.GetName(i).Length > 0 && i.Icon is not null), "every pane has a name and an icon");
         run.Check(AutomationProperties.GetName(window.SearchBox) == "Search settings", "the search box is named: " + AutomationProperties.GetName(window.SearchBox));
         foreach (var pane in Enum.GetValues<SettingsPane>())

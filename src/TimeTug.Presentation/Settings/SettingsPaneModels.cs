@@ -8,7 +8,7 @@ namespace TimeTug.Presentation.Settings;
 /// so a closed window leaves no subscription to the engine behind.
 /// </summary>
 public sealed class SettingsPaneModels(
-    Func<TugRulesViewModel> tugRules, Func<CalendarsViewModel> calendars, Func<AccountsViewModel> accounts, Func<DiagnosticsViewModel> diagnostics,
+    Func<TugRulesViewModel> tugRules, Func<CalendarsViewModel> calendars, Func<AiViewModel> ai, Func<AccountsViewModel> accounts, Func<DiagnosticsViewModel> diagnostics,
     Func<GeneralViewModel> general, Func<AppearanceViewModel> appearance)
 {
     public AppearanceViewModel CreateAppearance() => appearance();
@@ -18,6 +18,8 @@ public sealed class SettingsPaneModels(
     public TugRulesViewModel CreateTugRules() => tugRules();
 
     public CalendarsViewModel CreateCalendars() => calendars();
+
+    public AiViewModel CreateAi() => ai();
 
     public AccountsViewModel CreateAccounts() => accounts();
 

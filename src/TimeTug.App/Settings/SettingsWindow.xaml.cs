@@ -120,6 +120,7 @@ public sealed partial class SettingsWindow : Window
         SettingsPane.Appearance => "",
         SettingsPane.Accounts => "",
         SettingsPane.Calendars => "",
+        SettingsPane.Ai => "\uE99A",
         SettingsPane.TugRules => "",
         _ => "",
     };
@@ -319,6 +320,7 @@ public sealed partial class SettingsWindow : Window
         SettingsPane.Appearance => NewAppearancePage(),
         SettingsPane.Accounts => NewAccountsPage(),
         SettingsPane.Calendars => NewCalendarsPage(),
+        SettingsPane.Ai => NewAiPage(),
         _ => NewTugRulesPage(),
     };
 
@@ -350,6 +352,13 @@ public sealed partial class SettingsWindow : Window
         var model = _models.CreateCalendars();
         _ownedModels.Add(model);
         return new CalendarsPage(model, _shell, _text, _localizer, _ui, _text.PaneTitle(SettingsPane.Calendars));
+    }
+
+    private AiPage NewAiPage()
+    {
+        var model = _models.CreateAi();
+        _ownedModels.Add(model);
+        return new AiPage(model, _text, _localizer, _text.PaneTitle(SettingsPane.Ai));
     }
 
     private TugRulesPage NewTugRulesPage()

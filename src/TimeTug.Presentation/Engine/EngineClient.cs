@@ -1,10 +1,11 @@
 using TimeTug.Presentation.Abstractions;
+using TimeTug.Presentation.Inference;
 using Pkg = global::TimeTug.Engine;
 
 namespace TimeTug.Presentation.Engine;
 
 /// <summary>Wraps the package's engine: streams in, observables out, commands through. It interprets no rules.</summary>
-public sealed class EngineClient : IEngineClient, IAsyncDisposable
+public sealed class EngineClient : IEngineClient, IRemoteProviderClient, IAsyncDisposable
 {
     private readonly Pkg.IEngine _engine;
     private readonly IDiagnostics? _diagnostics;
@@ -13,6 +14,7 @@ public sealed class EngineClient : IEngineClient, IAsyncDisposable
     private readonly Subject<TakeoverRequest> _due;
     private readonly Subject<string> _withdrawn;
     private readonly Subject<EngineDiagnosticInfo> _engineDiagnostics;
+    private readonly Subject<ProviderTestResult> _providerTests;
     private readonly CancellationTokenSource _stop = new();
     private Task _pumps = Task.CompletedTask;
     private int _started;
@@ -30,6 +32,7 @@ public sealed class EngineClient : IEngineClient, IAsyncDisposable
         _due = new Subject<TakeoverRequest>(replayLatest: false, report);
         _withdrawn = new Subject<string>(replayLatest: false, report);
         _engineDiagnostics = new Subject<EngineDiagnosticInfo>(replayLatest: false, report);
+        _providerTests = new Subject<ProviderTestResult>(replayLatest: false, report);
     }
 
     public IObservable<AppState> State => _state;
@@ -117,6 +120,21 @@ public sealed class EngineClient : IEngineClient, IAsyncDisposable
     public ValueTask SystemEventAsync(string kind, string? timeZone = null) =>
         _engine.SendAsync(new Pkg.EngineCommand.SystemEvent(kind, timeZone));
 
+    public IObservable<ProviderTestResult> ProviderTests => _providerTests;
+
+    public ValueTask RegisterProviderAsync(string providerId, string protocol, string endpoint, string modelId) =>
+        _engine.SendAsync(new Pkg.EngineCommand.RegisterProvider(providerId, protocol, 0, endpoint, modelId));
+
+    public ValueTask SetProviderConsentAsync(string providerId, bool granted) =>
+        _engine.SendAsync(new Pkg.EngineCommand.SetProviderConsent(providerId, granted));
+
+    public ValueTask SelectProviderAsync(string? providerId, string? modelId) =>
+        _engine.SendAsync(new Pkg.EngineCommand.SelectProvider(providerId, modelId));
+
+    public ValueTask RemoveProviderAsync(string providerId) => _engine.SendAsync(new Pkg.EngineCommand.RemoveProvider(providerId));
+
+    public ValueTask TestProviderAsync(string providerId, string commandId) => _engine.SendAsync(new Pkg.EngineCommand.TestProvider(providerId), commandId);
+
     public async ValueTask DisposeAsync()
     {
         // A container that registers the client under two types disposes it twice.
@@ -140,6 +158,9 @@ public sealed class EngineClient : IEngineClient, IAsyncDisposable
                 break;
             case Pkg.EngineEvent.TakeoverWithdrawn withdrawn:
                 _withdrawn.OnNext(withdrawn.EventID);
+                break;
+            case Pkg.EngineEvent.ProviderTested tested:
+                _providerTests.OnNext(new ProviderTestResult(tested.ProviderID, tested.Outcome));
                 break;
             case Pkg.EngineEvent.Diagnostic diagnostic:
                 var info = new EngineDiagnosticInfo(diagnostic.Info.Level, diagnostic.Info.Category, diagnostic.Info.Message) { CommandId = diagnostic.Info.CommandId };

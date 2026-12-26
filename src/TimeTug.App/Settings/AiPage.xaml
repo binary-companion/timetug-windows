@@ -1,0 +1,47 @@
+<UserControl
+    x:Class="TimeTug.App.Settings.AiPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:toolkit="using:CommunityToolkit.WinUI.Controls">
+  <ScrollViewer x:Name="Scroller" VerticalScrollBarVisibility="Auto" IsTabStop="False">
+    <StackPanel Padding="24,24" Spacing="4" MaxWidth="760" HorizontalAlignment="Stretch">
+      <TextBlock x:Name="Heading" Style="{StaticResource TitleTextBlockStyle}" AutomationProperties.HeadingLevel="Level1" Margin="0,0,0,2" />
+      <InfoBar x:Name="MessageBar" Severity="Informational" IsOpen="False" IsClosable="False" />
+      <TextBlock x:Name="Intro" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Margin="0,0,0,8" />
+
+      <Grid x:Name="DuplicatesHost">
+        <toolkit:SettingsCard x:Name="DuplicatesCard">
+          <ToggleSwitch x:Name="DuplicatesSwitch" MinWidth="0" OnContent="" OffContent="" Toggled="OnDuplicatesToggled" />
+        </toolkit:SettingsCard>
+      </Grid>
+
+      <StackPanel x:Name="ServicePanel" Spacing="4" Visibility="Collapsed">
+        <toolkit:SettingsCard x:Name="ChoiceCard">
+          <ComboBox x:Name="ChoiceBox" MinWidth="220" SelectionChanged="OnChoiceChanged" />
+        </toolkit:SettingsCard>
+
+        <StackPanel x:Name="ProviderPanel" Spacing="4" Visibility="Collapsed">
+          <TextBlock x:Name="Explanation" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Margin="2,6,0,2" />
+          <CheckBox x:Name="ConsentBox" Click="OnConsentClicked" Margin="2,0,0,4" />
+          <toolkit:SettingsCard x:Name="KeyCard">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <PasswordBox x:Name="KeyBox" Width="220" PasswordChanged="OnKeyChanged" KeyDown="OnKeyKeyDown" />
+              <Button x:Name="SaveKeyButton" Click="OnSaveKey" />
+              <Button x:Name="RemoveKeyButton" Click="OnRemoveKey" />
+            </StackPanel>
+          </toolkit:SettingsCard>
+          <toolkit:SettingsCard x:Name="ModelCard">
+            <TextBox x:Name="ModelBox" Width="220" LostFocus="OnModelLostFocus" KeyDown="OnModelKeyDown" IsSpellCheckEnabled="False" />
+          </toolkit:SettingsCard>
+          <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,4,0,0">
+            <Button x:Name="TestButton" Click="OnTest" />
+            <ProgressRing x:Name="TestRing" Width="20" Height="20" IsActive="False" VerticalAlignment="Center" />
+          </StackPanel>
+        </StackPanel>
+
+        <TextBlock x:Name="HintText" TextWrapping="Wrap" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Margin="2,6,0,0" />
+        <HyperlinkButton x:Name="ForgetButton" Click="OnForget" Margin="0,8,0,0" />
+      </StackPanel>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

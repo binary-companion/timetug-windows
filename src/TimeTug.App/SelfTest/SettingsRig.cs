@@ -4,10 +4,13 @@ using TimeTug.App.Settings;
 using TimeTug.App.Theming;
 using TimeTug.Platform.Clipboard;
 using TimeTug.Platform.Diagnostics;
+using TimeTug.Platform.Inference;
 using TimeTug.Platform.OsState;
+using TimeTug.Platform.Settings;
 using TimeTug.Presentation.Abstractions;
 using TimeTug.Presentation.Diagnostics;
 using TimeTug.Presentation.Engine;
+using TimeTug.Presentation.Inference;
 using TimeTug.Presentation.Settings;
 using TimeTug.Presentation.Welcome;
 
@@ -20,6 +23,7 @@ namespace TimeTug.App.SelfTest;
 internal sealed class SettingsRig : IDisposable
 {
     private readonly SettingsClient _client;
+    private readonly RemoteInferenceController _remote;
 
     private SettingsRig(TugRig tug, IHotkeyControl? hotkeys)
     {
@@ -30,6 +34,8 @@ internal sealed class SettingsRig : IDisposable
         Store = new MemoryPresentationSettingsStore();
         var dispatcher = new DispatcherQueueDispatcher(queue);
         _client = new SettingsClient(tug.Engine);
+        _remote = new RemoteInferenceController(tug.Engine, tug.Engine, new LocalSettingsRemoteInferencePreferences(new Dictionary<string, object>()),
+            UnavailableRemoteInference.Instance, UnavailableRemoteInference.Instance);
         LogFolder = Path.Combine(tug.Run.Folder, "logs");
         Log = new RollingFileLog(LogFolder);
         Clipboard = new RecordingClipboard();
@@ -39,7 +45,8 @@ internal sealed class SettingsRig : IDisposable
         Factory = new SettingsWindowFactory(Text, tug.Text, Store, new StaticMonitors(MonitorService.Enumerate()), tug.Settings,
             new SettingsPaneModels(
                 () => new TugRulesViewModel(tug.Engine, _client, dispatcher, tug.Text),
-                () => new CalendarsViewModel(tug.Engine, _client, dispatcher, tug.Text, inferenceSupported: false),
+                () => new CalendarsViewModel(tug.Engine, _client, dispatcher, tug.Text),
+                () => new AiViewModel(tug.Engine, _client, dispatcher, tug.Text, _remote),
                 () => new AccountsViewModel(tug.Engine, dispatcher, tug.Text, TimeProvider.System),
                 () => new DiagnosticsViewModel(tug.Engine, new DiagnosticsReader(LogFolder), Clipboard, dispatcher, tug.Text, TimeProvider.System, "1.0.0.0", "10.0.26100.0 (Test)"),
                 () => new GeneralViewModel(
@@ -150,6 +157,7 @@ internal sealed class SettingsRig : IDisposable
     {
         Host.Dispose();
         Theme.Dispose();
+        _remote.Dispose();
         _client.Dispose();
         Tug.Settings.AnimationsEnabled = true;
     }

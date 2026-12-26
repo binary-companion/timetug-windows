@@ -24,12 +24,6 @@
           <ToggleSwitch x:Name="SkipSwitch" MinWidth="0" OnContent="" OffContent="" Toggled="OnSkipToggled" />
         </toolkit:SettingsCard>
       </Grid>
-      <Grid x:Name="InferenceHost" Margin="0,4,0,0">
-        <toolkit:SettingsCard x:Name="InferenceCard">
-          <ToggleSwitch x:Name="InferenceSwitch" MinWidth="0" OnContent="" OffContent="" Toggled="OnInferenceToggled" />
-        </toolkit:SettingsCard>
-      </Grid>
-      <HyperlinkButton x:Name="ForgetButton" Visibility="Collapsed" Click="OnForget" Margin="0,2,0,0" />
     </StackPanel>
   </ScrollViewer>
 </UserControl>

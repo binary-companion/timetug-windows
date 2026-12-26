@@ -813,7 +813,7 @@ Recording is as in the rest of this file: one box per item, the date, the commit
 ### 8.10 Duplicate merge, unmerge, separate, forget
 
 - **Build:** the trial package, with a meeting that sits on two calendars (for example a shared invitation also on your own calendar) and two overlapping meetings that are not copies.
-- **Do:** as 5.19: open the flyout; merge the overlapping pair by hand; unmerge it; mark a doubled meeting "Not the same meeting"; then Settings > Calendars > Forget learned corrections (confirm); quit and restart TimeTug between the steps.
+- **Do:** as 5.19: open the flyout; merge the overlapping pair by hand; unmerge it; mark a doubled meeting "Not the same meeting"; then turn on Settings > AI > Duplicate meetings and choose Forget learned corrections (confirm); quit and restart TimeTug between the steps.
 - **Expect:** the doubled meeting shows once, "N events merged"; unmerge and "Not the same meeting" keep their result after a restart; after Forget learned corrections the engine decides again by itself (the doubled meeting is merged again). The same cards and wording as on the Swift-engine build for the same calendars.
 - **Automated:** partly (`flyout-merge`, the engine’s dedup vectors and the dedup benchmark). Not automated: your real calendars.
 - **Record:** ☐ pass ☐ fail · Date: ________ · Commit: ________ · Notes: ________

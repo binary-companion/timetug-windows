@@ -32,8 +32,7 @@ public sealed record CalendarSectionView(
 
 /// <summary>
 /// The Calendars pane (the Mac's <c>CalendarsPane</c>): per account group an "All" Tug switch, per calendar a "show in list" checkbox and a
-/// Tug switch (disabled while the calendar is hidden), the subscribed and system calendars apart, and the Options (skip all-day events,
-/// duplicate finding with on-device intelligence, forgetting what it learned). Every value is the engine's last published setting; an edit
+/// Tug switch (disabled while the calendar is hidden), the subscribed and system calendars apart, and the Options (skip all-day events). Every value is the engine's last published setting; an edit
 /// is one <c>settings.apply</c> patch whose key lists are built by <see cref="CalendarKeyEdits"/>. A refused patch makes the page rebuild
 /// from the engine's values and shows a message. Nothing here decides what tugs.
 /// </summary>
@@ -43,29 +42,20 @@ public sealed class CalendarsViewModel : ObservableObject, IDisposable
     private readonly ISettingsClient _settings;
     private readonly IUiDispatcher _ui;
     private readonly ILocalizer _text;
-    private readonly bool _inferenceSupported;
     private readonly bool _showAccountProblems;
     private readonly IDisposable _subscription;
     private EngineSettingsView _view = EngineSettingsView.Defaults;
     private IReadOnlyList<CalendarGroup> _groups = [];
     private IReadOnlyList<CalendarEntry> _system = [];
     private IReadOnlyList<AccountInfo> _accounts = [];
-    private InferenceAvailability _inference = InferenceAvailability.Disabled;
-    private string? _inferenceReason;
-    private string? _inferenceEngine;
     private string _signature = string.Empty;
     private bool _disposed;
 
-    /// <param name="inferenceSupported">
-    /// False when this build of the app registers no on-device text generator (Windows 1.0). The engine only reports why inference cannot run
-    /// once the switch is on, so without this the switch would be offered and then take itself away; false keeps it off and disabled with the
-    /// engine's "no model" words from the start and persists nothing from it.
-    /// </param>
     /// <param name="showAccountProblems">
     /// True for the first-run window, whose list replaces its per-account cards: an account that needs the person gets a line under its header, and one
     /// with no calendar to list still gets its header. False in Settings, where the Accounts pane carries the status.
     /// </param>
-    public CalendarsViewModel(IEngineClient engine, ISettingsClient settings, IUiDispatcher ui, ILocalizer text, bool inferenceSupported = true, bool showAccountProblems = false)
+    public CalendarsViewModel(IEngineClient engine, ISettingsClient settings, IUiDispatcher ui, ILocalizer text, bool showAccountProblems = false)
     {
         ArgumentNullException.ThrowIfNull(engine);
         ArgumentNullException.ThrowIfNull(settings);
@@ -75,7 +65,6 @@ public sealed class CalendarsViewModel : ObservableObject, IDisposable
         _settings = settings;
         _ui = ui;
         _text = text;
-        _inferenceSupported = inferenceSupported;
         _showAccountProblems = showAccountProblems;
         Sections = [];
         SystemRows = [];
@@ -86,7 +75,6 @@ public sealed class CalendarsViewModel : ObservableObject, IDisposable
     public static class Ids
     {
         public const string SkipAllDay = "skip-all-day";
-        public const string Inference = "dedup-inference";
         public const string CalendarPrefix = "calendar:";
     }
 
@@ -138,42 +126,6 @@ public sealed class CalendarsViewModel : ObservableObject, IDisposable
 
     public bool SkipAllDay => _view.SkipAllDayEvents;
 
-    public string BetaText => _text.GetString("Calendars_Beta");
-
-    public string BetaAutomationName => _text.GetString("Calendars_BetaAutomation");
-
-    private InferenceAvailability Effective => _inferenceSupported ? _inference : InferenceAvailability.NoEngine;
-
-    /// <summary>Whether the switch can be used: the engine does not say on-device intelligence cannot run here.</summary>
-    public bool InferenceSwitchEnabled => Effective.CanRunHere();
-
-    /// <summary>The switch shows what actually runs: off while it cannot, whatever the engine has stored.</summary>
-    public bool InferenceIsOn => InferenceSwitchEnabled && _view.InferenceEnabled;
-
-    /// <summary>The engine's status in words (the Mac's <c>InferenceStatusText</c>), or null when there is nothing to say.</summary>
-    public string? InferenceStatusText => Effective switch
-    {
-        InferenceAvailability.NoEngine => _text.GetString("Calendars_InferenceNoEngine"),
-        InferenceAvailability.Unavailable => _text.Format("Calendars_InferenceUnavailable", _inferenceReason ?? string.Empty),
-        InferenceAvailability.NotOnDevice => _text.GetString("Calendars_InferenceNotOnDevice"),
-        InferenceAvailability.Active => _text.Format("Calendars_InferenceActive", _inferenceEngine ?? string.Empty),
-        _ => null,
-    };
-
-    public string InferenceExplanation => _text.GetString("Calendars_InferenceExplanation");
-
-    public string ForgetText => _text.GetString("Calendars_Forget");
-
-    /// <summary>The "Forget learned corrections" button shows while the feature is on and can run (the Mac shows it while the switch is on).</summary>
-    public bool ShowForget => InferenceIsOn;
-
-    /// <summary>True while the confirmation question is open.</summary>
-    public bool ConfirmForget
-    {
-        get;
-        private set => SetProperty(ref field, value);
-    }
-
     /// <summary>Why the last change was not saved, or null.</summary>
     public string? Message
     {
@@ -218,26 +170,6 @@ public sealed class CalendarsViewModel : ObservableObject, IDisposable
 
     public Task SetSkipAllDayAsync(bool value) => ApplyAsync(p => p with { SkipAllDayEvents = value });
 
-    /// <summary>The inference switch. While the switch is disabled nothing is sent, so nothing is persisted from it.</summary>
-    public Task SetInferenceAsync(bool value) => InferenceSwitchEnabled ? ApplyAsync(p => p with { InferenceEnabled = value }) : Task.CompletedTask;
-
-    /// <summary>Opens the confirmation question; nothing is forgotten yet.</summary>
-    public void BeginForget() => ConfirmForget = true;
-
-    public void CancelForget() => ConfirmForget = false;
-
-    /// <summary>Forgets what the duplicate finder learned (<c>dedup.forget</c>), once the question was confirmed.</summary>
-    public async Task ForgetLearnedCorrectionsAsync()
-    {
-        if (!ConfirmForget)
-        {
-            return;
-        }
-
-        ConfirmForget = false;
-        await _settings.ForgetLearnedCorrectionsAsync().ConfigureAwait(false);
-    }
-
     public void Dispose()
     {
         if (_disposed)
@@ -275,7 +207,6 @@ public sealed class CalendarsViewModel : ObservableObject, IDisposable
             Message = _text.GetString("Settings_ChangeNotSaved");
             Rebuild(force: true);
             OnPropertyChanged(nameof(SkipAllDay));
-            OnPropertyChanged(nameof(InferenceIsOn));
         });
         return applied;
     }
@@ -287,26 +218,15 @@ public sealed class CalendarsViewModel : ObservableObject, IDisposable
             return;
         }
 
-        var before = (_view.SkipAllDayEvents, _view.InferenceEnabled, Effective, _inferenceReason, _inferenceEngine);
+        var skipped = _view.SkipAllDayEvents;
         _view = state.Settings;
         _groups = state.CalendarGroups;
         _system = state.SystemCalendars;
         _accounts = state.Accounts;
-        _inference = state.Inference;
-        _inferenceReason = state.InferenceReason;
-        _inferenceEngine = state.InferenceEngineName;
         Rebuild(force: false);
-        if (before.SkipAllDayEvents != _view.SkipAllDayEvents)
+        if (skipped != _view.SkipAllDayEvents)
         {
             OnPropertyChanged(nameof(SkipAllDay));
-        }
-
-        if (before != (_view.SkipAllDayEvents, _view.InferenceEnabled, Effective, _inferenceReason, _inferenceEngine))
-        {
-            OnPropertyChanged(nameof(InferenceIsOn));
-            OnPropertyChanged(nameof(InferenceSwitchEnabled));
-            OnPropertyChanged(nameof(InferenceStatusText));
-            OnPropertyChanged(nameof(ShowForget));
         }
     }
 

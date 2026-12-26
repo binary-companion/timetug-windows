@@ -2,11 +2,9 @@ using System.ComponentModel;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
-using Microsoft.UI.Xaml.Media;
 using TimeTug.App.Controls;
 using TimeTug.Presentation.Abstractions;
 using TimeTug.Presentation.Settings;
-using Windows.UI;
 
 namespace TimeTug.App.Settings;
 
@@ -19,15 +17,12 @@ public sealed partial class CalendarsPage : UserControl
 {
     private readonly CalendarsViewModel _model;
     private readonly SettingsShellViewModel _shell;
-    private readonly ILocalizer _text;
     private bool _syncing;
-    private bool _asking;
 
     public CalendarsPage(CalendarsViewModel model, SettingsShellViewModel shell, SettingsText text, ILocalizer localizer, IUiSettings ui, string title)
     {
         _model = model;
         _shell = shell;
-        _text = localizer;
         InitializeComponent();
         Heading.Text = title;
         Intro.Text = model.IntroText;
@@ -44,31 +39,6 @@ public sealed partial class CalendarsPage : UserControl
         AutomationProperties.SetName(SkipSwitch, text.ControlTitle(CalendarsViewModel.Ids.SkipAllDay));
         SettingsHighlight.SetId(SkipHost, CalendarsViewModel.Ids.SkipAllDay);
 
-        var inferenceTitle = text.ControlTitle(CalendarsViewModel.Ids.Inference);
-        var header = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-        header.Children.Add(new TextBlock { Text = inferenceTitle, VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap });
-        var badge = new Border
-        {
-            CornerRadius = new CornerRadius(10),
-            Padding = new Thickness(8, 1, 8, 2),
-            Background = new SolidColorBrush(Color.FromArgb(0x26, 0xFF, 0x9E, 0x1A)),
-            VerticalAlignment = VerticalAlignment.Center,
-            Child = new TextBlock { Text = model.BetaText, FontSize = 12, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold },
-        };
-        AutomationProperties.SetName(badge, model.BetaAutomationName);
-        header.Children.Add(badge);
-        InferenceCard.Header = header;
-        AutomationProperties.SetName(InferenceCard, inferenceTitle);
-        AutomationProperties.SetName(InferenceSwitch, inferenceTitle);
-        InferenceStatus = new TextBlock { TextWrapping = TextWrapping.Wrap, Style = (Style)Application.Current.Resources["CaptionTextBlockStyle"] };
-        var description = new StackPanel { Spacing = 4 };
-        description.Children.Add(new TextBlock { Text = model.InferenceExplanation, TextWrapping = TextWrapping.Wrap });
-        description.Children.Add(InferenceStatus);
-        InferenceCard.Description = description;
-        SettingsHighlight.SetId(InferenceHost, CalendarsViewModel.Ids.Inference);
-        ForgetButton.Content = model.ForgetText;
-        AutomationProperties.SetName(ForgetButton, model.ForgetText);
-
         Loaded += (_, _) =>
         {
             model.PropertyChanged += OnModelChanged;
@@ -84,16 +54,8 @@ public sealed partial class CalendarsPage : UserControl
         Sync();
     }
 
-    private TextBlock InferenceStatus { get; }
-
     /// <summary>The option switches and the empty state's link (for the self-test).</summary>
     internal ToggleSwitch SkipToggle => SkipSwitch;
-
-    internal ToggleSwitch InferenceToggle => InferenceSwitch;
-
-    internal TextBlock InferenceStatusText => InferenceStatus;
-
-    internal HyperlinkButton Forget => ForgetButton;
 
     internal HyperlinkButton GoToAccounts => EmptyLink;
 
@@ -165,22 +127,12 @@ public sealed partial class CalendarsPage : UserControl
             EmptyPanel.Visibility = empty ? Visibility.Visible : Visibility.Collapsed;
             Intro.Visibility = Visibility.Visible;
             SkipSwitch.IsOn = _model.SkipAllDay;
-            InferenceSwitch.IsEnabled = _model.InferenceSwitchEnabled;
-            InferenceSwitch.IsOn = _model.InferenceIsOn;
-            InferenceStatus.Text = _model.InferenceStatusText ?? string.Empty;
-            InferenceStatus.Visibility = _model.InferenceStatusText is null ? Visibility.Collapsed : Visibility.Visible;
-            ForgetButton.Visibility = _model.ShowForget ? Visibility.Visible : Visibility.Collapsed;
             MessageBar.Title = _model.Message ?? string.Empty;
             MessageBar.IsOpen = _model.HasMessage;
         }
         finally
         {
             _syncing = false;
-        }
-
-        if (_model.ConfirmForget && !_asking)
-        {
-            _ = AskToForgetAsync();
         }
     }
 
@@ -193,47 +145,6 @@ public sealed partial class CalendarsPage : UserControl
         if (!_syncing)
         {
             await ChangeAsync(() => _model.SetSkipAllDayAsync(SkipSwitch.IsOn));
-        }
-    }
-
-    private async void OnInferenceToggled(object sender, RoutedEventArgs e)
-    {
-        if (!_syncing)
-        {
-            await ChangeAsync(() => _model.SetInferenceAsync(InferenceSwitch.IsOn));
-        }
-    }
-
-    private void OnForget(object sender, RoutedEventArgs e) => _model.BeginForget();
-
-    private async Task AskToForgetAsync()
-    {
-        _asking = true;
-        try
-        {
-            var dialog = new ContentDialog
-            {
-                Title = _text.GetString("Calendars_ForgetTitle"),
-                Content = _text.GetString("Calendars_ForgetBody"),
-                PrimaryButtonText = _text.GetString("Calendars_ForgetConfirm"),
-                CloseButtonText = _text.GetString("Calendars_ForgetCancel"),
-                DefaultButton = ContentDialogButton.Close,
-                XamlRoot = XamlRoot,
-            };
-            Theming.ThemeService.Match(dialog, XamlRoot);
-            var result = await dialog.ShowAsync();
-            if (result == ContentDialogResult.Primary)
-            {
-                await ChangeAsync(_model.ForgetLearnedCorrectionsAsync);
-            }
-            else
-            {
-                _model.CancelForget();
-            }
-        }
-        finally
-        {
-            _asking = false;
         }
     }
 

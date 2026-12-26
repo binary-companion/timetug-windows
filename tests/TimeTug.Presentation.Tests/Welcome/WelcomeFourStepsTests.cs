@@ -24,7 +24,7 @@ public sealed class WelcomeFourStepsTests
             Rig = new SettingsPaneRig(calendars: calendars ?? Basic, accounts: accounts);
             Startup = new FakeStartupTask();
             var launch = withLaunch ? new LaunchAtLoginViewModel(Startup, new FakeSystemLauncher(), Rig.Ui, Rig.Text) : null;
-            var calendarModel = withCalendars ? new CalendarsViewModel(Rig.Engine, Rig.Client, Rig.Ui, Rig.Text, inferenceSupported: false, showAccountProblems: true) : null;
+            var calendarModel = withCalendars ? new CalendarsViewModel(Rig.Engine, Rig.Client, Rig.Ui, Rig.Text, showAccountProblems: true) : null;
             Model = new WelcomeViewModel(Rig.Engine, Rig.Ui, Rig.Text, new Microsoft.Extensions.Time.Testing.FakeTimeProvider(States.Noon), launchAtLogin: launch, calendars: calendarModel);
         }
 
@@ -195,7 +195,7 @@ public sealed class WelcomeFourStepsTests
     public void Settings_does_not_get_the_line()
     {
         using var rig = new SettingsPaneRig(calendars: Basic, accounts: [new AccountInfo("g1", "google", "me@gmail.com", "authExpired", 2)]);
-        using var settings = new CalendarsViewModel(rig.Engine, rig.Client, rig.Ui, rig.Text, inferenceSupported: false);
+        using var settings = new CalendarsViewModel(rig.Engine, rig.Client, rig.Ui, rig.Text);
 
         settings.Sections.Single().Problem.Should().BeNull("the Accounts pane carries the status there");
     }

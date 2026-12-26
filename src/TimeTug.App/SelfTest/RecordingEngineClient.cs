@@ -1,6 +1,7 @@
 #if SELFTEST
 using System.Collections.Concurrent;
 using TimeTug.Presentation.Engine;
+using TimeTug.Presentation.Inference;
 
 namespace TimeTug.App.SelfTest;
 
@@ -9,13 +10,27 @@ namespace TimeTug.App.SelfTest;
 /// scripted client (<c>presented:id</c>, <c>join:id</c>, <c>snooze:id:300</c>, <c>dismiss:id</c>, <c>closed:id</c>), and the merge commands (<c>merge:a+b</c>, <c>unmerge:a</c>, <c>separate:a:member</c>), so a scenario that
 /// runs the real engine can still say "exactly one terminal command".
 /// </summary>
-internal sealed class RecordingEngineClient(IEngineClient inner) : IEngineClient
+internal sealed class RecordingEngineClient(IEngineClient inner) : IEngineClient, IRemoteProviderClient
 {
     private readonly ConcurrentQueue<string> _sent = new();
 
     public IReadOnlyList<string> Sent => [.. _sent];
 
     public IObservable<AppState> State => inner.State;
+
+    private IRemoteProviderClient Remote => (IRemoteProviderClient)inner;
+
+    public IObservable<ProviderTestResult> ProviderTests => Remote.ProviderTests;
+
+    public ValueTask RegisterProviderAsync(string providerId, string protocol, string endpoint, string modelId) => Remote.RegisterProviderAsync(providerId, protocol, endpoint, modelId);
+
+    public ValueTask SetProviderConsentAsync(string providerId, bool granted) => Remote.SetProviderConsentAsync(providerId, granted);
+
+    public ValueTask SelectProviderAsync(string? providerId, string? modelId) => Remote.SelectProviderAsync(providerId, modelId);
+
+    public ValueTask RemoveProviderAsync(string providerId) => Remote.RemoveProviderAsync(providerId);
+
+    public ValueTask TestProviderAsync(string providerId, string commandId) => Remote.TestProviderAsync(providerId, commandId);
 
     public IObservable<TakeoverRequest> TakeoversDue => inner.TakeoversDue;
 

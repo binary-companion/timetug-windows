@@ -7,6 +7,7 @@ public enum SettingsPane
     Appearance,
     Accounts,
     Calendars,
+    Ai,
     TugRules,
 }
 

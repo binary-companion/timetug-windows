@@ -275,6 +275,7 @@
   <data name="SettingsPane_Appearance" xml:space="preserve"><value>Appearance</value></data>
   <data name="SettingsPane_Accounts" xml:space="preserve"><value>Accounts</value></data>
   <data name="SettingsPane_Calendars" xml:space="preserve"><value>Calendars</value></data>
+  <data name="SettingsPane_Ai" xml:space="preserve"><value>AI</value></data>
   <data name="SettingsPane_TugRules" xml:space="preserve"><value>Tug Rules</value></data>
   <data name="SettingsText_accounts" xml:space="preserve"><value>Accounts</value></data>
   <data name="SettingsText_diagnostics" xml:space="preserve"><value>Diagnostics</value></data>
@@ -284,7 +285,7 @@
   <data name="SettingsText_require-attendees" xml:space="preserve"><value>Require other attendees</value></data>
   <data name="SettingsText_test-takeover" xml:space="preserve"><value>Test tug</value></data>
   <data name="SettingsText_skip-all-day" xml:space="preserve"><value>Skip all-day events</value></data>
-  <data name="SettingsText_dedup-inference" xml:space="preserve"><value>Find duplicates with on-device intelligence</value></data>
+  <data name="SettingsText_dedup-inference" xml:space="preserve"><value>Find duplicate meetings with AI</value></data>
   <data name="SettingsText_appearance" xml:space="preserve"><value>Theme</value></data>
   <data name="SettingsText_popup-card-style" xml:space="preserve"><value>Flyout backdrop</value></data>
   <data name="SettingsText_tray-icon-style" xml:space="preserve"><value>Tray icon</value></data>
@@ -300,7 +301,7 @@
   <data name="SettingsKeywords_require-attendees" xml:space="preserve"><value>tug;takeover;take over;solo;alone;attendees;guests;skip;only events</value><comment>Words that also find this setting, separated by semicolons.</comment></data>
   <data name="SettingsKeywords_test-takeover" xml:space="preserve"><value>tug;takeover;take over;preview;overlay;try</value><comment>Words that also find this setting, separated by semicolons.</comment></data>
   <data name="SettingsKeywords_skip-all-day" xml:space="preserve"><value>list;hide;all day;takeover;take over;tug</value><comment>Words that also find this setting, separated by semicolons.</comment></data>
-  <data name="SettingsKeywords_dedup-inference" xml:space="preserve"><value>duplicate;duplicates;merge;merged;same meeting;ai;on-device;beta;inference</value><comment>Words that also find this setting, separated by semicolons.</comment></data>
+  <data name="SettingsKeywords_dedup-inference" xml:space="preserve"><value>duplicate;duplicates;merge;merged;same meeting;ai;beta;inference;openai;anthropic;claude;jev;typesafe;api key;external</value><comment>Words that also find this setting, separated by semicolons.</comment></data>
   <data name="SettingsKeywords_appearance" xml:space="preserve"><value>theme;light;dark;auto;automatic;mode;dark mode;color scheme;colour scheme;system theme</value><comment>Words that also find this setting, separated by semicolons.</comment></data>
   <data name="SettingsKeywords_popup-card-style" xml:space="preserve"><value>glass;frosted;translucent;mica;acrylic;solid;transparency;cards;style;popup;flyout;background</value><comment>Words that also find this setting, separated by semicolons.</comment></data>
   <data name="SettingsKeywords_tray-icon-style" xml:space="preserve"><value>tray;notification area;taskbar;icon;minutes;countdown;digit;next meeting</value><comment>Words that also find this setting, separated by semicolons.</comment></data>
@@ -349,18 +350,41 @@
   <data name="Calendars_Empty" xml:space="preserve"><value>No calendars to show yet. Add an account in Accounts.</value></data>
   <data name="Calendars_EmptyLink" xml:space="preserve"><value>Go to Accounts</value></data>
   <data name="Calendars_Options" xml:space="preserve"><value>Options</value></data>
-  <data name="Calendars_Beta" xml:space="preserve"><value>Beta</value></data>
-  <data name="Calendars_BetaAutomation" xml:space="preserve"><value>Beta feature</value></data>
-  <data name="Calendars_InferenceExplanation" xml:space="preserve"><value>When this is on, on-device intelligence will attempt to merge events that may have different start times and descriptions if they seem similar. It runs on your PC and nothing leaves it.</value></data>
-  <data name="Calendars_InferenceNoEngine" xml:space="preserve"><value>No on-device model is available on this PC. Using rules only.</value></data>
-  <data name="Calendars_InferenceUnavailable" xml:space="preserve"><value>The on-device model isn’t available ({0}). Using rules only.</value></data>
-  <data name="Calendars_InferenceNotOnDevice" xml:space="preserve"><value>That engine doesn’t run on your device, so it isn’t used. Using rules only.</value></data>
-  <data name="Calendars_InferenceActive" xml:space="preserve"><value>Using {0}.</value></data>
-  <data name="Calendars_Forget" xml:space="preserve"><value>Forget learned corrections</value></data>
-  <data name="Calendars_ForgetTitle" xml:space="preserve"><value>Forget learned corrections?</value></data>
-  <data name="Calendars_ForgetBody" xml:space="preserve"><value>TimeTug will forget what it learned from the meetings you merged and separated. This cannot be undone.</value></data>
-  <data name="Calendars_ForgetConfirm" xml:space="preserve"><value>Forget</value></data>
-  <data name="Calendars_ForgetCancel" xml:space="preserve"><value>Cancel</value></data>
+  <data name="Ai_Intro" xml:space="preserve"><value>TimeTug merges copies of the same meeting by rules. A model can judge the cases the rules cannot.</value></data>
+  <data name="Ai_Duplicates" xml:space="preserve"><value>Duplicate meetings</value></data>
+  <data name="Ai_Beta" xml:space="preserve"><value>Beta</value></data>
+  <data name="Ai_BetaAutomation" xml:space="preserve"><value>Beta feature</value></data>
+  <data name="Ai_Use" xml:space="preserve"><value>Use</value></data>
+  <data name="Ai_ChoiceNone" xml:space="preserve"><value>None (rules only)</value></data>
+  <data name="Ai_Explanation" xml:space="preserve"><value>For pairs of events the rules can’t settle, TimeTug sends the two titles, how far apart they start and end, and how long they overlap to {0}, using your API key. No notes, attendees or calendar names. {0} may charge you and keeps data under its own terms.</value></data>
+  <data name="Ai_Consent" xml:space="preserve"><value>Send these details to {0}</value></data>
+  <data name="Ai_Key" xml:space="preserve"><value>API key</value></data>
+  <data name="Ai_KeySaved" xml:space="preserve"><value>A key is saved</value></data>
+  <data name="Ai_SaveKey" xml:space="preserve"><value>Save</value></data>
+  <data name="Ai_RemoveKey" xml:space="preserve"><value>Remove</value></data>
+  <data name="Ai_Model" xml:space="preserve"><value>Model</value></data>
+  <data name="Ai_Test" xml:space="preserve"><value>Test connection</value></data>
+  <data name="Ai_NoChoice" xml:space="preserve"><value>Choose a service for TimeTug to ask. Until then it uses its rules only.</value></data>
+  <data name="Ai_RulesOnly" xml:space="preserve"><value>Using rules only until sending is on and a key is saved.</value></data>
+  <data name="Ai_Unavailable" xml:space="preserve"><value>The service isn’t available ({0}). Using rules only.</value></data>
+  <data name="Ai_KeyNotSaved" xml:space="preserve"><value>The key couldn’t be saved on this PC.</value></data>
+  <data name="Ai_KeyNotRemoved" xml:space="preserve"><value>The key couldn’t be removed from this PC.</value></data>
+  <data name="Ai_Result_Succeeded" xml:space="preserve"><value>Connected to {0}.</value></data>
+  <data name="Ai_Result_NotConsented" xml:space="preserve"><value>Turn on sending to {0} first.</value></data>
+  <data name="Ai_Result_NoKey" xml:space="preserve"><value>Add an API key first.</value></data>
+  <data name="Ai_Result_BadKey" xml:space="preserve"><value>{0} rejected the API key.</value></data>
+  <data name="Ai_Result_RateLimited" xml:space="preserve"><value>Too many requests for now. Try again in a minute.</value></data>
+  <data name="Ai_Result_DailyLimit" xml:space="preserve"><value>Today’s limit of requests is used up. It resets tomorrow.</value></data>
+  <data name="Ai_Result_Offline" xml:space="preserve"><value>Can’t reach {0}. Check your connection.</value></data>
+  <data name="Ai_Result_TimedOut" xml:space="preserve"><value>{0} took too long to answer.</value></data>
+  <data name="Ai_Result_BadReply" xml:space="preserve"><value>{0} answered in a form TimeTug can’t use. Check the model name.</value></data>
+  <data name="Ai_Result_ProviderError" xml:space="preserve"><value>{0} returned an error. Check the model name and your account.</value></data>
+  <data name="Ai_TestFailed" xml:space="preserve"><value>{0} couldn’t be tested on this PC.</value></data>
+  <data name="Ai_Forget" xml:space="preserve"><value>Forget learned corrections</value></data>
+  <data name="Ai_ForgetTitle" xml:space="preserve"><value>Forget learned corrections?</value></data>
+  <data name="Ai_ForgetBody" xml:space="preserve"><value>TimeTug will forget what it learned from the meetings you merged and separated. This cannot be undone.</value></data>
+  <data name="Ai_ForgetConfirm" xml:space="preserve"><value>Forget</value></data>
+  <data name="Ai_ForgetCancel" xml:space="preserve"><value>Cancel</value></data>
   <data name="Status_ok" xml:space="preserve"><value>Connected</value></data>
   <data name="Status_connecting" xml:space="preserve"><value>Connecting…</value></data>
   <data name="Status_buildFailure" xml:space="preserve"><value>Can’t start this account</value></data>
