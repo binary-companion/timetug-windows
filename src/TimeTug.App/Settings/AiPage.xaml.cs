@@ -63,6 +63,7 @@ public sealed partial class AiPage : UserControl
         AutomationProperties.SetName(ModelBox, model.ModelTitle);
         TestButton.Content = model.TestText;
         AutomationProperties.SetName(TestButton, model.TestText);
+        AutomationProperties.SetName(TestRing, model.TestText);
         ForgetButton.Content = model.ForgetText;
         AutomationProperties.SetName(ForgetButton, model.ForgetText);
 
