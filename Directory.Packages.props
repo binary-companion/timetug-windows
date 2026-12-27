@@ -11,8 +11,8 @@
     <!-- MSAL.NET and the Web Account Manager broker (phase 6), referenced only by TimeTug.Platform. Exact pins chosen in docs/spikes/2026-11-wam-broker.md (S1): the
          broker package brings Microsoft.Identity.Client.NativeInterop 0.20.6 and msalruntime transitively. Pins must stay at 4.67 or later (4.50 fixed the MSIX
          msalruntime lookup, 4.67 with NativeInterop 0.17.1 fixed sign-in in virtual machines). -->
-    <PackageVersion Include="Microsoft.Identity.Client" Version="4.92.0" />
-    <PackageVersion Include="Microsoft.Identity.Client.Broker" Version="4.92.0" />
+    <PackageVersion Include="Microsoft.Identity.Client" Version="4.94.0" />
+    <PackageVersion Include="Microsoft.Identity.Client.Broker" Version="4.94.0" />
 
     <!-- App -->
     <PackageVersion Include="Microsoft.WindowsAppSDK" Version="2.7.2" />
@@ -23,7 +23,7 @@
     <PackageVersion Include="Microsoft.WindowsAppSDK.Runtime" Version="2.7.0" />
     <PackageVersion Include="Microsoft.Windows.SDK.BuildTools" Version="10.0.28000.3231" />
     <PackageVersion Include="CommunityToolkit.Mvvm" Version="8.4.2" />
-    <PackageVersion Include="CommunityToolkit.WinUI.Controls.SettingsControls" Version="8.2.251219" />
+    <PackageVersion Include="CommunityToolkit.WinUI.Controls.SettingsControls" Version="8.3.261208" />
     <PackageVersion Include="CommunityToolkit.WinUI.Extensions" Version="8.2.251219" />
     <PackageVersion Include="CommunityToolkit.WinUI.Converters" Version="8.2.251219" />
     <PackageVersion Include="H.NotifyIcon.WinUI" Version="2.4.1" />
@@ -36,9 +36,9 @@
     <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.12.0" />
     <PackageVersion Include="xunit" Version="2.9.3" />
     <PackageVersion Include="xunit.runner.visualstudio" Version="3.1.5" />
-    <PackageVersion Include="FluentAssertions" Version="8.11.0" />
+    <PackageVersion Include="FluentAssertions" Version="8.12.1" />
     <PackageVersion Include="Axe.Windows" Version="2.4.2" />
     <!-- FakeTimeProvider for the tug state machine tests (the package id is ...TimeProvider.Testing; the namespace is Microsoft.Extensions.Time.Testing). -->
-    <PackageVersion Include="Microsoft.Extensions.TimeProvider.Testing" Version="11.0.0" />
+    <PackageVersion Include="Microsoft.Extensions.TimeProvider.Testing" Version="11.1.0" />
   </ItemGroup>
 </Project>
