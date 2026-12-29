@@ -40,6 +40,36 @@ public interface IRemoteInferencePreferences
     void SetModel(string providerId, string model);
 }
 
+/// <summary>What happened to a remembered consent when it was read at startup.</summary>
+public enum RemoteConsentTake
+{
+    None,
+    Granted,
+    Failed,
+}
+
+/// <summary>
+/// The remembered consent kept between runs. A grant is consumed at startup before it is used, and written again only on
+/// an orderly shutdown while it is still active.
+/// </summary>
+public interface IRemoteConsentStore
+{
+    /// <summary>Reads a remembered grant and clears it. Failed means it was remembered but the clear could not be written.</summary>
+    RemoteConsentTake TakeConsent(string providerId);
+
+    /// <summary>Writes an active grant and verifies it was stored.</summary>
+    bool RememberConsent(string providerId);
+
+    /// <summary>Clears a grant and verifies it is off.</summary>
+    bool ForgetConsent(string providerId);
+}
+
+/// <summary>A sender whose request consent guard is shared with the controller that owns the person's choices.</summary>
+public interface IRemoteConsentSource
+{
+    RemoteConsentGuard Consent { get; }
+}
+
 /// <summary>API keys, in the credential store. A key goes in and is never read back by the app's screens.</summary>
 public interface IRemoteKeyStore
 {

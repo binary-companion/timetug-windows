@@ -30,6 +30,11 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\TimeTug.Platform\TimeTug.Platform.csproj" />
   </ItemGroup>
+  <!-- Reuse the self-test host and synthetic calendars in the consent withdrawal tests. -->
+  <ItemGroup Condition="'$(Configuration)' == 'Debug' Or '$(Configuration)' == 'CI'">
+    <Compile Include="..\..\src\TimeTug.App\SelfTest\ScriptedCalendarHost.cs" Link="Inference\ScriptedCalendarHost.cs" />
+    <EmbeddedResource Include="..\data\engine-accounts.json;..\data\google-*.json" LogicalName="TimeTug.SelfTest.Data.%(Filename)%(Extension)" />
+  </ItemGroup>
   <ItemGroup>
     <Using Include="Xunit" />
     <Using Include="FluentAssertions" />

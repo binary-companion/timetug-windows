@@ -40,6 +40,10 @@ public class RemoteInferenceTests
             Store = new CredentialLockerStore(Vault, Log);
             Keys = new CredentialRemoteKeys(Store);
             Sender = new RemoteInferenceSender(Store, new RemoteUsageLimiter(Settings, Time, perMinute, perDay), new HttpClient(handler), Time);
+            foreach (var provider in RemoteProvider.All)
+            {
+                Sender.Consent.Grant(provider.Id);
+            }
         }
 
         public Handler Handler { get; }

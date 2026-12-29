@@ -9,7 +9,8 @@ namespace TimeTug.Platform.Inference;
 /// Sends the engine's requests to an external AI service: only to the chosen provider's own HTTPS address, following no redirect, with
 /// the key attached here and nowhere else. It logs nothing: a body holds two event titles.
 /// </summary>
-public sealed class RemoteInferenceSender(ICredentialStore credentials, RemoteUsageLimiter limiter, HttpClient client, TimeProvider time) : IRemoteSendLog
+public sealed class RemoteInferenceSender(ICredentialStore credentials, RemoteUsageLimiter limiter, HttpClient client, TimeProvider time)
+    : IRemoteSendLog, IRemoteConsentSource
 {
     /// <summary>Inside the engine's 30 second deadline.</summary>
     private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(25);
@@ -22,6 +23,9 @@ public sealed class RemoteInferenceSender(ICredentialStore credentials, RemoteUs
     });
 
     private readonly ConcurrentDictionary<string, RemoteSendIssue> _issues = new(StringComparer.Ordinal);
+
+    /// <summary>The consent shared with the controller; checked for every request before it can be sent.</summary>
+    public RemoteConsentGuard Consent { get; } = new();
 
     /// <summary>The process-wide client for external services.</summary>
     public static HttpClient SharedClient => Shared.Value;
@@ -46,40 +50,76 @@ public sealed class RemoteInferenceSender(ICredentialStore credentials, RemoteUs
             throw Refused(request.ProviderID, RemoteSendIssue.ServerError);
         }
 
-        var key = await CredentialRemoteKeys.ReadAsync(credentials, provider.Id, cancellationToken).ConfigureAwait(false)
-                  ?? throw Refused(provider.Id, RemoteSendIssue.NoKey);
-        if (limiter.Refusal() is { } refusal)
+        var workKey = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(request.Body));
+        var lease = Consent.TryAcquire(provider.Id, workKey, cancellationToken);
+        if (lease is null)
         {
-            throw Refused(provider.Id, refusal);
+            throw new EngineServiceException(ServiceErrorKind.Cancelled, "The external service could not be asked.");
         }
 
-        using var timeout = new CancellationTokenSource(Timeout, time);
-        using var either = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, timeout.Token);
-        try
+        using (lease)
         {
-            using var message = Message(provider, request, key);
-            using var response = await client.SendAsync(message, HttpCompletionOption.ResponseHeadersRead, either.Token).ConfigureAwait(false);
-            var body = await ReadAsync(response.Content, either.Token).ConfigureAwait(false)
-                       ?? throw Refused(provider.Id, RemoteSendIssue.ServerError);
-            var status = (int)response.StatusCode;
-            Remember(provider.Id, status switch
+            try
             {
-                >= 200 and < 300 => null,
-                401 or 403 => RemoteSendIssue.BadKey,
-                429 => RemoteSendIssue.RateLimited,
-                _ => RemoteSendIssue.ServerError,
-            });
-            return new InferenceResponse(status, body);
-        }
-        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
-        {
-            throw Refused(provider.Id, RemoteSendIssue.TimedOut);
-        }
-        catch (Exception ex) when (ex is HttpRequestException or IOException)
-        {
-            Remember(provider.Id, RemoteSendIssue.Offline);
-            // The type only: the message can repeat what was sent.
-            throw new HttpRequestException($"The request to {provider.DisplayName} did not complete ({ex.GetType().Name}).");
+                var token = lease.Token;
+                var key = await CredentialRemoteKeys.ReadAsync(credentials, provider.Id, token).ConfigureAwait(false)
+                          ?? throw Refused(provider.Id, RemoteSendIssue.NoKey);
+                if (limiter.Refusal() is { } refusal)
+                {
+                    throw Refused(provider.Id, refusal);
+                }
+
+                token.ThrowIfCancellationRequested();
+
+                if (!Consent.IsCurrent(lease))
+                {
+                    throw Stale();
+                }
+
+                using var timeout = new CancellationTokenSource(Timeout, time);
+                using var either = CancellationTokenSource.CreateLinkedTokenSource(token, timeout.Token);
+                try
+                {
+                    using var message = Message(provider, request, key);
+                    using var response = await client.SendAsync(message, HttpCompletionOption.ResponseHeadersRead, either.Token).ConfigureAwait(false);
+                    var body = await ReadAsync(response.Content, either.Token).ConfigureAwait(false)
+                               ?? throw Refused(provider.Id, RemoteSendIssue.ServerError);
+                    token.ThrowIfCancellationRequested();
+
+                    if (!Consent.IsCurrent(lease))
+                    {
+                        throw Stale();
+                    }
+
+                    var status = (int)response.StatusCode;
+                    Remember(provider.Id, status switch
+                    {
+                        >= 200 and < 300 => null,
+                        401 or 403 => RemoteSendIssue.BadKey,
+                        429 => RemoteSendIssue.RateLimited,
+                        _ => RemoteSendIssue.ServerError,
+                    });
+                    return new InferenceResponse(status, body);
+                }
+                catch (OperationCanceledException) when (timeout.IsCancellationRequested && !token.IsCancellationRequested)
+                {
+                    throw Refused(provider.Id, RemoteSendIssue.TimedOut);
+                }
+                catch (Exception ex) when (ex is HttpRequestException or IOException)
+                {
+                    token.ThrowIfCancellationRequested();
+
+                    Remember(provider.Id, RemoteSendIssue.Offline);
+                    // The type only: the message can repeat what was sent.
+                    throw new HttpRequestException($"The request to {provider.DisplayName} did not complete ({ex.GetType().Name}).");
+                }
+            }
+            catch (OperationCanceledException) when (!Consent.IsCurrent(lease))
+            {
+                // The request belongs to a withdrawn grant. Tell the engine the exchange failed for good so it does not start
+                // the same work again if consent is granted immediately afterwards; a real caller cancellation stays cancelled.
+                throw Stale();
+            }
         }
     }
 
@@ -129,6 +169,9 @@ public sealed class RemoteInferenceSender(ICredentialStore credentials, RemoteUs
             _issues.TryRemove(providerId, out _);
         }
     }
+
+    private static EngineServiceException Stale() =>
+        new(ServiceErrorKind.Cancelled, "The external service could not be asked.");
 
     private EngineServiceException Refused(string providerId, RemoteSendIssue issue)
     {
