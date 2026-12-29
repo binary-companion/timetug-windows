@@ -10,7 +10,13 @@ Status: under construction (phase 5 of the Windows program). `docs/parity.md` tr
 - Requires Windows 11 22H2 (build 22621) or later, x64 or ARM64.
 - Build and test: see `docs/development.md`.
 - See [Architecture](docs/architecture.md) for layers, dependency rules, feature ownership and test strategy.
-- Contributing and agent rules: `AGENTS.md`.
+- Contributing and agent rules: [CONTRIBUTING.md](CONTRIBUTING.md) and `AGENTS.md`.
+- Support and release lifetime: [SUPPORT.md](SUPPORT.md).
+- Roles and access policy: [GOVERNANCE.md](GOVERNANCE.md).
+- Security policy and reports: [SECURITY.md](SECURITY.md).
+- Security design and assessment: [docs/threat-model.md](docs/threat-model.md) and [docs/security-assessment.md](docs/security-assessment.md).
+- Dependency and vulnerability policies: [docs/dependency-management.md](docs/dependency-management.md) and [docs/vulnerability-management.md](docs/vulnerability-management.md).
+- Release verification: [docs/release-verification.md](docs/release-verification.md).
 
 ## License
 

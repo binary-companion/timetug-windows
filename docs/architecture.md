@@ -53,3 +53,36 @@ Presentation owns `UiDispatcherExtensions.RunOnUi`, the engine-settings pane bas
 - **Architecture tests — `TimeTug.Architecture.Tests`.** Enforce the dependency and flavour contracts listed above, the SELFTEST guards, provider-logo provenance and the log-scrubbing rule. They are plain text/project scans, so they run on any platform. The repository's PowerShell and shell script tests (`scripts/vm/tests`, `scripts/ci/tests`, `scripts/release/tests`) run alongside them in the architecture CI job.
 - **App self-tests — `TimeTug.App/SelfTest` (SELFTEST builds only).** Each scenario in `SelfTest/Scenarios` drives the real app composition (`TugRig` or `EngineRig`) through UI Automation, the real native engine on its manual clock, or scripted fakes, and records named checks, notes and screenshots in `result.json`. `ScenarioUi` holds the UI-Automation helpers (including `Unnamed`, which also walks open popups), `ScenarioWait.UntilAsync` is the shared wall-clock condition poll used by rigs and scenarios, and `scripts/ci/selftest-scenarios.txt` lists every scenario name, minimum screenshot count and timeout (the contracts check keeps the list and scenario classes in sync). Run them on Windows with `scripts/vm/vm-selftest.sh <scenario>|all`, or `scripts/ci/run-selftest.ps1`; `docs/development.md` describes the VM workflow and the screenshot/check conventions. `tests/TimeTug.App.A11y` holds the axe-windows accessibility scenario.
 - **Build gates.** `scripts/verify.ps1 -Platform <x64|ARM64>` builds and runs the solution tests for one architecture; release flavours are built and checked by `scripts/release/build-release-msix.ps1` and `scripts/ci/check-release-package.ps1`. Keep `scripts/ci/selftest-scenarios.txt` unchanged when working on refactors that must preserve behaviour.
+
+## Actors and actions
+
+| Actor | Actions in the system |
+| --- | --- |
+| User | Signs in to Google or Microsoft, grants consent, adds or removes accounts, opens the flyout, joins, snoozes or dismisses a takeover, changes settings, copies diagnostics, and quits the app. |
+| Windows OS and WAM broker | Provides package identity, Credential Locker storage, the Web Account Manager broker, notifications, startup registration, monitors and the taskbar tray. |
+| Google and Microsoft services | Complete OAuth sign-in and serve calendar data over HTTPS through the engine's connectors. |
+| Shared engine (`TimeTug.Engine`) | Loads accounts, schedules meetings, deduplicates events, decides takeover timing and emits state snapshots and events. |
+| Platform layer | Owns the engine host, network transport, credential and broker access, native P/Invoke, diagnostics and OS-state adapters. |
+| Presentation layer | Runs view models, the tug state machine, planning, wording and settings logic against injected interfaces and `TimeProvider`. |
+| WinUI app layer | Shows welcome, flyout, tug, tray and settings windows; wires the composition root and dispatches UI work. |
+| Maintainer and release owner | Reviews and merges changes, manages repository access, approves the `release` environment, builds and uploads the Store package, and publishes security advisories. |
+| Contributor | Opens issues and pull requests, signs off commits and updates tests and documentation. |
+| Microsoft Store | Receives the package from the owner, signs it and distributes it to users. |
+
+## System context and trust boundaries
+
+- **User session boundary:** the app runs as the signed-in user and never
+  elevates. Account secrets stay in the Credential Locker or broker; the UI
+  never receives raw tokens.
+- **App to engine boundary:** the app calls `TimeTug.Engine` through the C
+  interface behind `IEngineClient`. The engine makes scheduling and dedup
+  decisions; the app renders them and sends user commands back.
+- **Engine to network boundary:** all HTTP uses `HttpClient` in Platform and the
+  engine's connectors. Responses are untrusted input; the engine validates
+  endpoints, reply size and time limits.
+- **Build and release boundary:** pull requests run with read-only tokens and no
+  secrets. The `Windows release` workflow runs only on a published release or by
+  hand, pins the verified default-branch commit, requires approval in the
+  `release` environment, checks the package and uploads a workflow artifact.
+  Only the owner uploads that artifact to Partner Center; Microsoft Store signs
+  the package. No workflow writes to the repository or publishes a release.

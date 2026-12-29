@@ -1,0 +1,68 @@
+# Dependency and static analysis checks. Runs on pull requests, pushes to main,
+# a weekly schedule and by hand. Job names sca and sast are the intended
+# required checks once the owner adds them to the branch ruleset.
+name: Security
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '23 5 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: security-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  sca:
+    name: sca
+    runs-on: windows-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+      - name: Restore with NuGet audit and lock files
+        shell: pwsh
+        run: dotnet restore TimeTug.sln -p:Platform=x64 --use-lock-file -p:NuGetAudit=true -p:NuGetAuditMode=all
+      - name: Scan dependencies with OSV-Scanner
+        shell: bash
+        run: |
+          set -euo pipefail
+          version=v2.8.1
+          curl -fsSL "https://github.com/google/osv-scanner/releases/download/${version}/osv-scanner_windows_amd64.exe" -o osv-scanner.exe
+          echo "aa70d283726977941ff7a0f227601f763b359b68d81f24e8514e7fe7b90809af  osv-scanner.exe" | sha256sum -c -
+          chmod +x osv-scanner.exe
+          ./osv-scanner.exe scan source --config=osv-scanner.toml --recursive ./
+
+  sast:
+    name: sast
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read
+      security-events: write
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Initialize CodeQL
+        uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          languages: csharp
+          build-mode: none
+      - name: Analyze C# with CodeQL
+        uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          category: "/language:csharp"
