@@ -10,28 +10,20 @@ namespace TimeTug.Presentation.Settings;
 /// patch with only that field, and when the engine refuses it or does not answer, the control shows the engine's value again (the
 /// property is raised so the page re-reads it) and a message says the change was not saved. Nothing here decides what fires.
 /// </summary>
-public sealed class TugRulesViewModel : ObservableObject, IDisposable
+public sealed class TugRulesViewModel : EngineSettingsPaneViewModel
 {
     private readonly IEngineClient _engine;
-    private readonly ISettingsClient _settings;
-    private readonly IUiDispatcher _ui;
     private readonly ILocalizer _text;
-    private readonly IDisposable _subscription;
     private EngineSettingsView _view = EngineSettingsView.Defaults;
-    private bool _disposed;
 
     public TugRulesViewModel(IEngineClient engine, ISettingsClient settings, IUiDispatcher ui, ILocalizer text)
+        : base(settings, ui, text)
     {
         ArgumentNullException.ThrowIfNull(engine);
-        ArgumentNullException.ThrowIfNull(settings);
-        ArgumentNullException.ThrowIfNull(ui);
-        ArgumentNullException.ThrowIfNull(text);
         _engine = engine;
-        _settings = settings;
-        _ui = ui;
         _text = text;
         LeadTimeOptions = Settings.LeadTimeOptions.Make(_view.LeadTime, text);
-        _subscription = engine.State.Subscribe(new ActionObserver<AppState>(state => OnUi(() => Apply(state.Settings))));
+        Listen(engine);
     }
 
     /// <summary>The search catalog's ids for the controls (and the two warnings, which a page can mark the same way).</summary>
@@ -76,21 +68,6 @@ public sealed class TugRulesViewModel : ObservableObject, IDisposable
 
     public string AttendeesWarning => _text.GetString("TugRules_WarningNoAttendees");
 
-    /// <summary>Why the last change was not saved, or null.</summary>
-    public string? Message
-    {
-        get;
-        private set
-        {
-            if (SetProperty(ref field, value))
-            {
-                OnPropertyChanged(nameof(HasMessage));
-            }
-        }
-    }
-
-    public bool HasMessage => Message is not null;
-
     public Task SetEnabledAsync(bool value) => ApplyAsync(p => p with { Enabled = value });
 
     public Task SetLeadMinutesAsync(int minutes) => ApplyAsync(p => p with { LeadTime = TimeSpan.FromMinutes(Math.Max(0, minutes)) });
@@ -102,27 +79,11 @@ public sealed class TugRulesViewModel : ObservableObject, IDisposable
     /// <summary>Shows the engine's sample tug. It does not depend on Enable Tug and changes no setting.</summary>
     public Task TestTugAsync() => _engine.TestTugAsync(_text.GetString("TestTugTitle"), _text.GetString("TestTugCalendar")).AsTask();
 
-    public void Dispose()
-    {
-        if (_disposed)
-        {
-            return;
-        }
-
-        _disposed = true;
-        _subscription.Dispose();
-    }
-
     private async Task ApplyAsync(Func<EngineSettingsPatch, EngineSettingsPatch> edit)
     {
-        var result = await _settings.ApplyAsync(edit).ConfigureAwait(false);
+        var result = await SettingsClient.ApplyAsync(edit).ConfigureAwait(false);
         OnUi(() =>
         {
-            if (_disposed)
-            {
-                return;
-            }
-
             if (result.IsApplied)
             {
                 Message = null;
@@ -130,18 +91,15 @@ public sealed class TugRulesViewModel : ObservableObject, IDisposable
             }
 
             // The control already moved under the person's hand; raising every value makes the page read the engine's again.
-            Message = _text.GetString("Settings_ChangeNotSaved");
+            Message = ChangeNotSaved;
             RaiseControls();
         });
     }
 
-    private void Apply(EngineSettingsView settings)
-    {
-        if (_disposed)
-        {
-            return;
-        }
+    protected override void Apply(AppState state) => ApplySettings(state.Settings);
 
+    private void ApplySettings(EngineSettingsView settings)
+    {
         var before = _view;
         _view = settings;
         if (before.LeadTime != settings.LeadTime)
@@ -175,17 +133,5 @@ public sealed class TugRulesViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(SelectedLeadTime));
         OnPropertyChanged(nameof(RequireConferenceLink));
         OnPropertyChanged(nameof(RequireOtherAttendees));
-    }
-
-    private void OnUi(Action action)
-    {
-        if (_ui.HasThreadAccess)
-        {
-            action();
-        }
-        else
-        {
-            _ui.Post(action);
-        }
     }
 }

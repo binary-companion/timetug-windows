@@ -50,36 +50,11 @@ internal static class JumpListScenario
         var run = new ScenarioRun(options);
         FlyoutWindow.IgnoreSystemDeactivation = true;
 
-        async Task<bool> WaitFor(Func<bool> condition, int milliseconds = 10000)
-        {
-            for (var waited = 0; waited < milliseconds; waited += 100)
-            {
-                if (condition())
-                {
-                    return true;
-                }
-
-                await Task.Delay(100, cancellation);
-            }
-
-            return condition();
-        }
+        Task<bool> WaitFor(Func<bool> condition, int milliseconds = 10000) => ScenarioWait.UntilAsync(condition, milliseconds, cancellation);
 
         // The list is read through WinRT calls that complete on this (the UI) thread: never block on them, wait for them.
-        async Task<bool> WaitForListAsync(string[] expected, int milliseconds = 10000)
-        {
-            for (var waited = 0; waited < milliseconds; waited += 100)
-            {
-                if ((await ArgumentsAsync()).SequenceEqual(expected))
-                {
-                    return true;
-                }
-
-                await Task.Delay(100, cancellation);
-            }
-
-            return (await ArgumentsAsync()).SequenceEqual(expected);
-        }
+        Task<bool> WaitForListAsync(string[] expected, int milliseconds = 10000) =>
+            ScenarioWait.UntilAsync(async () => (await ArgumentsAsync()).SequenceEqual(expected), milliseconds, cancellation);
 
         var queue = DispatcherQueue.GetForCurrentThread();
         var diagnostics = new RecordingDiagnostics();

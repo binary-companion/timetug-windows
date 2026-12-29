@@ -94,7 +94,7 @@ public sealed class ChipHost : IDisposable
     public bool IsShown => _shown;
 
     /// <summary>Looks at everything once and brings the window to match. The shell calls it after the first state, the settings and the monitors are known.</summary>
-    public void Start() => OnUi(Evaluate);
+    public void Start() => _ui.RunOnUi(Evaluate);
 
     public void Dispose()
     {
@@ -109,7 +109,7 @@ public sealed class ChipHost : IDisposable
         _monitors.Changed -= OnSignal;
         _anchor.Changed -= OnSignal;
         _settings.Changed -= OnSignal;
-        OnUi(() =>
+        _ui.RunOnUi(() =>
         {
             StopPolling();
             Teardown();
@@ -117,18 +117,6 @@ public sealed class ChipHost : IDisposable
     }
 
     private void OnSignal() => _ui.Post(Evaluate);
-
-    private void OnUi(Action action)
-    {
-        if (_ui.HasThreadAccess)
-        {
-            action();
-        }
-        else
-        {
-            _ui.Post(action);
-        }
-    }
 
     private void Evaluate()
     {

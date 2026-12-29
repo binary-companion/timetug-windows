@@ -1,5 +1,3 @@
-using Microsoft.UI;
-using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Automation.Peers;
@@ -22,7 +20,7 @@ namespace TimeTug.App.Chip;
 /// <summary>
 /// The countdown chip's window: borderless, always on top, rounded, a tool window that is never activated (<see cref="NoActivateGuard"/>: the style alone does not
 /// stop WinUI activating it on a press), with no taskbar button and no Alt+Tab entry. It shows what <see cref="ChipPlan"/> says and nothing else, follows the
-/// person's theme and backdrop choice (acrylic through <see cref="ChipBackdrop"/>, solid under reduced transparency and under a contrast theme, where the system
+/// person's theme and backdrop choice (acrylic through <see cref="TintedAcrylicBackdrop"/>, solid under reduced transparency and under a contrast theme, where the system
 /// colours apply), and has no animation. Input is pointer events only (it never has the keyboard): a press and release without movement is a click, a press
 /// that moves more than a few pixels is a drag (reported on release), a double click asks for the default place, a right click opens the menu. The accessibility
 /// tree holds one element, the root, named with the whole sentence; announcements are UI Automation notifications.
@@ -54,16 +52,7 @@ internal sealed partial class ChipWindow : Window, IChipWindow
         _dispatcher = dispatcher;
         InitializeComponent();
         Title = text.GetString("Chip_WindowTitle");
-        if (AppWindow.Presenter is OverlappedPresenter presenter)
-        {
-            presenter.SetBorderAndTitleBar(false, false);
-            presenter.IsResizable = false;
-            presenter.IsMaximizable = false;
-            presenter.IsMinimizable = false;
-            presenter.IsAlwaysOnTop = true;
-        }
-
-        AppWindow.IsShownInSwitchers = false;
+        BorderlessWindow.Configure(this);
         _handle = WindowNative.GetWindowHandle(this);
         ChipWindowChrome.Style(_handle);
         _guard = NoActivateGuard.Protect(_handle);
@@ -213,29 +202,14 @@ internal sealed partial class ChipWindow : Window, IChipWindow
         var chosen = _store.Load();
         var dark = AppearanceResolver.IsDark(chosen.Theme, _ui);
         var contrast = _ui.HighContrast;
-        var themeChanged = dark != _dark;
         _dark = dark;
         _contrast = contrast;
         Root.RequestedTheme = contrast ? ElementTheme.Default : dark ? ElementTheme.Dark : ElementTheme.Light;
         var palette = FlyoutPalette.For(dark, contrast);
-        var acrylic = AppearanceResolver.Backdrop(chosen.Backdrop, _ui) == FlyoutBackdrop.Material && ChipBackdrop.IsSupported;
-        if (acrylic)
-        {
-            if (SystemBackdrop is not ChipBackdrop existing || existing.Dark != dark || themeChanged)
-            {
-                SystemBackdrop = new ChipBackdrop(dark);
-            }
-
-            // A fully transparent brush still takes hits, so a click anywhere in the window reaches it.
-            Root.Background = new SolidColorBrush(Colors.Transparent);
-        }
-        else
-        {
-            SystemBackdrop = null;
-            Root.Background = contrast ? palette.CardFill : new SolidColorBrush(ThemeColors.Get("SolidBackgroundFillColorBase", dark));
-        }
-
-        Backdrop = acrylic ? FlyoutBackdrop.Material : FlyoutBackdrop.Solid;
+        var acrylic = AppearanceResolver.Backdrop(chosen.Backdrop, _ui) == FlyoutBackdrop.Material && TintedAcrylicBackdrop.IsSupported;
+        var solid = contrast ? palette.CardFill : new SolidColorBrush(ThemeColors.Get("SolidBackgroundFillColorBase", dark));
+        var present = SystemBackdrop as TintedAcrylicBackdrop;
+        Backdrop = WindowBackdrop.Apply(this, Root, !acrylic ? null : present?.Dark == dark ? present : TintedAcrylicBackdrop.Chip(dark), solid);
         TitleText.Foreground = palette.Primary;
         CountdownText.Foreground = palette.Secondary;
         ApplyAccent();

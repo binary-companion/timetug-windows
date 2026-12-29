@@ -177,21 +177,9 @@ public sealed class AppearanceViewModel : ObservableObject, IDisposable
         }
     }
 
-    private void OnStoreChanged() => OnUi(() => Apply(_store.Load()));
+    private void OnStoreChanged() => _dispatcher.RunOnUi(() => Apply(_store.Load()));
 
-    private void OnUiChanged() => OnUi(() => Apply(_current));
-
-    private void OnUi(Action action)
-    {
-        if (_dispatcher.HasThreadAccess)
-        {
-            action();
-        }
-        else
-        {
-            _dispatcher.Post(action);
-        }
-    }
+    private void OnUiChanged() => _dispatcher.RunOnUi(() => Apply(_current));
 
     private void Apply(PresentationSettings settings)
     {

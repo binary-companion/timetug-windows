@@ -2,8 +2,6 @@
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
-using Microsoft.UI.Xaml.Automation.Peers;
-using Microsoft.UI.Xaml.Automation.Provider;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Imaging;
@@ -55,7 +53,7 @@ internal static class WelcomeScenario
 
         async Task Settle(int milliseconds = 800) => await Task.Delay(milliseconds, cancellation);
 
-        Task<bool> WaitFor(Func<bool> condition, int milliseconds) => WaitUntilAsync(condition, milliseconds, cancellation);
+        Task<bool> WaitFor(Func<bool> condition, int milliseconds) => ScenarioWait.UntilAsync(condition, milliseconds, cancellation);
         var box = window.AccountsList;
 
         // Step 1: "Welcome to TimeTug" with Get started. Nothing else is on screen.
@@ -63,9 +61,9 @@ internal static class WelcomeScenario
         Check(!model.ShowLaunchAtLogin && ((FrameworkElement)window.LaunchCheckBox.Parent).Visibility == Visibility.Collapsed, "the launch-at-login checkbox is not offered on the first step");
         Check(startup.Calls.Count == 0 && window.GuideAsset is null, "nothing for the last step has run: Windows was not asked about the startup task and the guide is not loaded");
         Check(window.GetStarted.Visibility == Visibility.Visible && ((FrameworkElement)box.Parent).Visibility == Visibility.Collapsed, "the intro offers Get started and not the accounts list yet");
-        Check(Unnamed(window).Count == 0, "every control has an automation name: " + string.Join(", ", Unnamed(window)));
+        Check(ScenarioUi.Unnamed(window).Count == 0, "every control has an automation name: " + string.Join(", ", ScenarioUi.Unnamed(window)));
         await Shot("intro");
-        Check(Invoke(window, "Get started"), "Get started can be invoked by name");
+        Check(ScenarioUi.Invoke(window, "Get started"), "Get started can be invoked by name");
         await Settle(400);
         Check(model.Step == WelcomeStep.Connect, "Get started moves to Connect your calendars");
 
@@ -75,7 +73,7 @@ internal static class WelcomeScenario
         Check(!window.Continue.IsEnabled && window.Continue.Visibility == Visibility.Visible, "Continue is disabled: nothing to continue to");
         Check(box.RemoveMinus is { IsEnabled: false } && AutomationProperties.GetName(box.RemoveMinus) == "Remove account", "- is disabled and named Remove account");
         Check(AutomationProperties.GetName(box.AddPlus) == "Add account" && box.AddPlus.IsEnabled, "+ is named Add account and is enabled");
-        Check(Unnamed(window).Count == 0, "every control has an automation name: " + string.Join(", ", Unnamed(window)));
+        Check(ScenarioUi.Unnamed(window).Count == 0, "every control has an automation name: " + string.Join(", ", ScenarioUi.Unnamed(window)));
         await Shot("connect");
 
         // The + menu lists what the build can sign in to, Microsoft and Google first; a kind it cannot is disabled with the reason.
@@ -83,7 +81,7 @@ internal static class WelcomeScenario
         Check(items.Select(i => i.Text).SequenceEqual(["Microsoft", "Google", "iCloud", "Other (CalDAV)"]), "the + menu: " + string.Join(", ", items.Select(i => i.Text)));
         Check(items.Count > 0 && !items[0].IsEnabled && items[0].KeyboardAcceleratorTextOverride.Contains("isn’t set up", StringComparison.Ordinal), "Microsoft is disabled with the reason");
         Check(items.Skip(1).All(i => i.IsEnabled), "the others can be chosen");
-        await Shot("menu");
+        await run.PopupShotAsync(window, "menu", cancellation);
         Check(await AccountsListUi.CloseMenuAsync(WaitFor, box), "the menu closes without choosing");
 
         // A browser sign-in shows its progress and can be cancelled.
@@ -93,20 +91,17 @@ internal static class WelcomeScenario
         Check(model.Accounts.IsBusy && !box.AddPlus.IsEnabled && !box.RemoveMinus.IsEnabled, "while signing in + and - are disabled");
         Check(box.WaitingPanel.Visibility == Visibility.Visible && box.WaitingLabel.Text == "Waiting for your browser…", "the waiting row shows: " + box.WaitingLabel.Text);
         await Shot("waiting");
-        Check(Invoke(window, "Cancel signing in"), "the Cancel button can be invoked by name");
+        Check(ScenarioUi.Invoke(window, "Cancel signing in"), "the Cancel button can be invoked by name");
         await Settle(400);
         Check(engine.Sent.Contains("cancel") && !model.Accounts.IsBusy, "Cancel sends account.cancel and ends the wait");
 
         // iCloud asks for its details in a dialog built from the engine's field descriptions.
         Check(await AccountsListUi.ChooseAsync(WaitFor, box, "Connect iCloud"), "iCloud is chosen from the + menu");
-        for (var i = 0; i < 20 && VisualTreeHelper.GetOpenPopupsForXamlRoot(((FrameworkElement)window.Content).XamlRoot).Count == 0; i++)
-        {
-            await Settle(250);
-        }
+        await WaitFor(() => VisualTreeHelper.GetOpenPopupsForXamlRoot(((FrameworkElement)window.Content).XamlRoot).Count > 0, 5000);
 
         await Settle(600);
         Check(VisualTreeHelper.GetOpenPopupsForXamlRoot(((FrameworkElement)window.Content).XamlRoot).Count > 0, "the credential form is open");
-        Check(Unnamed(window).Count == 0, "every control, dialog included, has an automation name: " + string.Join(", ", Unnamed(window)));
+        Check(ScenarioUi.Unnamed(window).Count == 0, "every control, dialog included, has an automation name: " + string.Join(", ", ScenarioUi.Unnamed(window)));
         await Shot("form");
         await engine.CancelAuthorizationAsync();
         await Settle(600);
@@ -119,6 +114,7 @@ internal static class WelcomeScenario
         Check(await WaitFor(() => box.ErrorLine.Text.Length > 0, 4000), "the failure shows under the box");
         Check(model.Step == WelcomeStep.Connect && box.ErrorLine.Text == "Couldn’t connect to Other (CalDAV). Check your details and try again.", "in words, keeping the step: " + box.ErrorLine.Text);
         Check(box.ErrorDetailLine.Text == "Sign-in failed: the server rejected that user name or password.", "with the engine's detail");
+        await Settle();
         await Shot("error");
 
         // An account added with + joins the list and the window stays on this step; only Continue moves on.
@@ -140,15 +136,16 @@ internal static class WelcomeScenario
         Check(AccountsListUi.ExposesListPatterns(box), "the list exposes the Selection pattern and its row the SelectionItem pattern" + ": " + AccountsListUi.ListPatternReport(box).Detail);
         Check(AccountsListUi.RowNames(box).SequenceEqual(["Google, you@example.com, Connected"]), "the row reads as provider, name and status: " + string.Join(" | ", AccountsListUi.RowNames(box)));
         Check(box.EmptyLineText.Visibility == Visibility.Collapsed && window.Continue.IsEnabled, "the empty line is gone and Continue is enabled");
-        Check(Unnamed(window).Count == 0, "every control has an automation name: " + string.Join(", ", Unnamed(window)));
+        Check(ScenarioUi.Unnamed(window).Count == 0, "every control has an automation name: " + string.Join(", ", ScenarioUi.Unnamed(window)));
         await Shot("connect-with-account");
 
         // Step 3: you're connected. The calendars the engine found, each with its Tug switch: the list Settings > Calendars shows, saved as it is changed.
-        Check(Invoke(window, "Continue"), "Continue can be invoked by name");
+        Check(ScenarioUi.Invoke(window, "Continue"), "Continue can be invoked by name");
         await Settle(1000);
         Check(model.Step == WelcomeStep.Connected, "Continue moves to the Connected step");
-        Check(model.Accounts.Accounts.Count == 1 && model.Accounts.Accounts[0].Summary.StartsWith("Google · you@example.com · 3 calendars", StringComparison.Ordinal), "the account is summarised");
-        Check(Unnamed(window).Count == 0, "every control on the Connected step has an automation name: " + string.Join(", ", Unnamed(window)));
+        Check(model.Accounts.ConnectedAccounts is [{ KindName: "Google", Name: "you@example.com", StatusText: "Connected" }]
+            && model.Calendars?.Sections.SelectMany(s => s.Groups).Sum(g => g.Rows.Count) == 3, "the account is listed with three calendars");
+        Check(ScenarioUi.Unnamed(window).Count == 0, "every control on the Connected step has an automation name: " + string.Join(", ", ScenarioUi.Unnamed(window)));
         var list = window.CalendarsList;
         Check(window.ConnectedStepPanel.Visibility == Visibility.Visible && window.HandyStepPanel.Visibility == Visibility.Collapsed && list.Visibility == Visibility.Visible, "step 3 shows the calendar list and not the last step");
         var step3 = Texts(window.ConnectedStepPanel);
@@ -214,7 +211,7 @@ internal static class WelcomeScenario
         Check(await WaitFor(() => list.ControlsOf("microsoft-conn-2/team") is null, 4000), "and goes again when the account does");
 
         // Test tug still works from here, and so does the next meeting line.
-        Check(Invoke(window, "Show a test tug screen") && engine.Sent.Contains("testTug"), "Test tug sends the test takeover");
+        Check(ScenarioUi.Invoke(window, "Show a test tug screen") && engine.Sent.Contains("testTug"), "Test tug sends the test takeover");
         Check(model.Accounts.NextMeetingText.StartsWith("Next: Design review", StringComparison.Ordinal), "the next meeting line is there: " + model.Accounts.NextMeetingText);
 
         // A narrow window: the list shrinks to fit and nothing runs off the side.
@@ -233,7 +230,7 @@ internal static class WelcomeScenario
         Check(window.HandyStepPanel.Visibility == Visibility.Visible && window.ConnectedStepPanel.Visibility == Visibility.Collapsed && window.Done.Visibility == Visibility.Visible && window.ConnectedContinue.Visibility == Visibility.Collapsed,
             "step 4 shows its own panel and the Done button");
         Check(Texts(window.HandyStepPanel).Contains("Keep TimeTug handy") && Texts(window.HandyStepPanel).Any(t => t.StartsWith("Two small things", StringComparison.Ordinal)), "with its heading and line: " + string.Join(" | ", Texts(window.HandyStepPanel).Take(2)));
-        Check(Unnamed(window).Count == 0, "every control on the last step has an automation name: " + string.Join(", ", Unnamed(window)));
+        Check(ScenarioUi.Unnamed(window).Count == 0, "every control on the last step has an automation name: " + string.Join(", ", ScenarioUi.Unnamed(window)));
         Check(AutomationProperties.GetName(window.Done) == "Done", "the last button reads Done");
         Check(engine.Sent.Count(c => c == "settings") == 3, "the window sent exactly the three patches the choices made: " + engine.Sent.Count(c => c == "settings"));
         await Settle(900);   // a window capture lags a repaint
@@ -248,6 +245,7 @@ internal static class WelcomeScenario
         Check(ScenarioUi.Toggle(window.LaunchCheckBox), "the checkbox can be ticked through UI Automation");
         await Settle(500);
         Check(startup.Calls.SequenceEqual(["get", "enable"]) && window.LaunchCheckBox.IsChecked == true, "a tick requests enabling and the box stays ticked because Windows enabled it");
+        await Settle();
         await Shot("handy-launch-ticked");
         Check(ScenarioUi.Toggle(window.LaunchCheckBox), "unticking");
         await Settle(500);
@@ -272,15 +270,15 @@ internal static class WelcomeScenario
         Check(window.TaskbarSettingsButton is { Visibility: Visibility.Visible, Content: TextBlock { Text: "Show TimeTug in the taskbar" } } && AutomationProperties.GetName(window.TaskbarSettingsButton) == "Show TimeTug in the taskbar. Opens Windows Settings.", "the button reads Show TimeTug in the taskbar and is named: " + AutomationProperties.GetName(window.TaskbarSettingsButton));
         Check(window.TaskbarErrorText.Visibility == Visibility.Collapsed, "no error is showing");
         var opened = links.Opened.Count;
-        Check(Invoke(window, "Show TimeTug in the taskbar. Opens Windows Settings.") && await WaitFor(() => links.Opened.Count == opened + 1, 3000), "the button can be invoked by name and opens a link");
+        Check(ScenarioUi.Invoke(window, "Show TimeTug in the taskbar. Opens Windows Settings.") && await WaitFor(() => links.Opened.Count == opened + 1, 3000), "the button can be invoked by name and opens a link");
         Check(links.Opened[^1] == "ms-settings:taskbar", "to the Taskbar page of Windows Settings: " + links.Opened[^1]);
         links.Succeeds = false;
-        Check(Invoke(window, "Show TimeTug in the taskbar. Opens Windows Settings.") && await WaitFor(() => window.TaskbarErrorText.Visibility == Visibility.Visible, 3000), "a page that does not open shows an error");
+        Check(ScenarioUi.Invoke(window, "Show TimeTug in the taskbar. Opens Windows Settings.") && await WaitFor(() => window.TaskbarErrorText.Visibility == Visibility.Visible, 3000), "a page that does not open shows an error");
         Check(window.TaskbarErrorText.Text == "Couldn’t open Windows Settings. Open Settings, then Personalization, then Taskbar.", "in words: " + window.TaskbarErrorText.Text);
         Check(diagnostics.Entries.Any(e => e.Category == "taskbar" && e.Level == "warning") && diagnostics.Entries.All(e => !e.Message.Contains("ms-settings", StringComparison.Ordinal)), "and logs a warning without content");
         Check(model.Step == WelcomeStep.Handy, "the window carries on");
         links.Succeeds = true;
-        Check(Invoke(window, "Show TimeTug in the taskbar. Opens Windows Settings.") && await WaitFor(() => window.TaskbarErrorText.Visibility == Visibility.Collapsed, 3000), "the next press that opens clears the error");
+        Check(ScenarioUi.Invoke(window, "Show TimeTug in the taskbar. Opens Windows Settings.") && await WaitFor(() => window.TaskbarErrorText.Visibility == Visibility.Collapsed, 3000), "the next press that opens clears the error");
 
         // The guide: the recording loops (an animated bitmap) while animations are on, and is a still picture of its last frame when Windows has them off.
         Check(window.GuideAsset == "Assets/taskbar-guide.gif" && window.TaskbarGuidePicture.Source is BitmapImage, "the guide is the animated recording (loaded when step 4 appeared)");
@@ -288,6 +286,8 @@ internal static class WelcomeScenario
         Check(await WaitFor(() => animated.PixelWidth > 0, 5000), "the recording loads");
         Check(animated.IsAnimatedBitmap && animated.AutoPlay && animated.PixelWidth == 640, $"it is an animated picture that plays on its own, {animated.PixelWidth} px wide");
         Check(AutomationProperties.GetName(window.TaskbarGuidePicture).StartsWith("Guide. In Windows Settings, open Personalization, then Taskbar", StringComparison.Ordinal), "it has a text alternative: " + AutomationProperties.GetName(window.TaskbarGuidePicture));
+        window.TaskbarGuidePicture.StartBringIntoView();
+        await Settle();
         await Shot("handy-taskbar");
 
         // It really moves: the picture's own rectangle on the screen is copied again and again over a little more than one loop (about 8 seconds) and the copies are compared
@@ -337,6 +337,8 @@ internal static class WelcomeScenario
         Check(await WaitFor(() => window.GuideAsset == "Assets/taskbar-guide-still.png", 3000), "with animations off in Windows the guide switches to a still picture");
         Check(await WaitFor(() => window.TaskbarGuidePicture.Source is BitmapImage { PixelWidth: > 0 }, 5000) && !((BitmapImage)window.TaskbarGuidePicture.Source).IsAnimatedBitmap, "and it does not move");
         Check(AutomationProperties.GetName(window.TaskbarGuidePicture).Length > 0, "and keeps its text alternative");
+        window.TaskbarGuidePicture.StartBringIntoView();
+        await Settle();
         await Shot("handy-taskbar-still");
         // The first copy may still show the swap being painted; what follows should not change at all (noted, not failed, when a slow machine is still repainting).
         var still = (await SampleWindowAsync(6, 700)).Skip(1).ToList();
@@ -357,7 +359,7 @@ internal static class WelcomeScenario
         var wideSize = window.AppWindow.Size;
         window.AppWindow.Resize(new Windows.Graphics.SizeInt32(440, wideSize.Height));
         await Settle(800);
-        window.TaskbarStepCard.StartBringIntoView();
+        window.TaskbarGuidePicture.StartBringIntoView();
         await Settle(400);
         var content = (FrameworkElement)window.Content;
         Check(window.TaskbarStepCard.ActualWidth > 0 && window.TaskbarStepCard.ActualWidth <= content.ActualWidth && window.TaskbarGuidePicture.ActualWidth <= window.TaskbarStepCard.ActualWidth,
@@ -371,22 +373,6 @@ internal static class WelcomeScenario
 
         // The window is left open: closing the only window would end the app before the result is written.
         return run.Finish();
-    }
-
-    private static async Task<bool> WaitUntilAsync(Func<bool> condition, int milliseconds, CancellationToken cancellation)
-    {
-        var clock = System.Diagnostics.Stopwatch.StartNew();
-        while (clock.ElapsedMilliseconds < milliseconds)
-        {
-            if (condition())
-            {
-                return true;
-            }
-
-            await Task.Delay(50, cancellation);
-        }
-
-        return condition();
     }
 
     // The text of every visible text block under a node, in order.
@@ -413,79 +399,6 @@ internal static class WelcomeScenario
 
         Collect(node);
         return found;
-    }
-
-    // Every visible button, text box and progress ring (and those in open dialogs) must have a name Narrator can read.
-    private static List<string> Unnamed(Window window)
-    {
-        var found = new List<string>();
-        var root = (FrameworkElement)window.Content;
-        Walk(root, found);
-        foreach (var popup in VisualTreeHelper.GetOpenPopupsForXamlRoot(root.XamlRoot))
-        {
-            Walk(popup.Child, found);
-        }
-
-        return found;
-    }
-
-    private static void Walk(DependencyObject node, List<string> unnamed)
-    {
-        if (node is UIElement { Visibility: Visibility.Collapsed })
-        {
-            return;
-        }
-
-        if (node is Button or HyperlinkButton or TextBox or PasswordBox or ProgressRing)
-        {
-            var name = AutomationProperties.GetName(node);
-            var hasText = node is ContentControl { Content: string { Length: > 0 } };
-            if (string.IsNullOrWhiteSpace(name) && !hasText)
-            {
-                unnamed.Add(node.GetType().Name + (node is FrameworkElement { Name.Length: > 0 } f ? " " + f.Name : ""));
-            }
-        }
-
-        for (var i = 0; i < VisualTreeHelper.GetChildrenCount(node); i++)
-        {
-            Walk(VisualTreeHelper.GetChild(node, i), unnamed);
-        }
-    }
-
-    private static bool Invoke(Window window, string automationName)
-    {
-        var button = Find((FrameworkElement)window.Content, automationName);
-        if (button is null || !button.IsEnabled)
-        {
-            return false;
-        }
-
-        var peer = FrameworkElementAutomationPeer.CreatePeerForElement(button);
-        if (peer?.GetPattern(PatternInterface.Invoke) is not IInvokeProvider invoke)
-        {
-            return false;
-        }
-
-        invoke.Invoke();
-        return true;
-    }
-
-    private static Control? Find(DependencyObject node, string automationName)
-    {
-        if (node is Button or HyperlinkButton && AutomationProperties.GetName(node) == automationName)
-        {
-            return (Control)node;
-        }
-
-        for (var i = 0; i < VisualTreeHelper.GetChildrenCount(node); i++)
-        {
-            if (Find(VisualTreeHelper.GetChild(node, i), automationName) is { } hit)
-            {
-                return hit;
-            }
-        }
-
-        return null;
     }
 
     private sealed class FixedClock(DateTimeOffset now) : TimeProvider

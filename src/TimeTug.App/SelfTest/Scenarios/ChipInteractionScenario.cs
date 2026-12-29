@@ -49,6 +49,7 @@ internal static class ChipInteractionScenario
         }
 
         var handle = window.Handle;
+        await SelfTestRunner.WaitForFrameAsync(window, cancellation);
         await run.ShotAsync(window, "chip");
         run.Check(ChipWindowChrome.HasChipStyles(handle), "tool window, no app window, no activation: styles read back from Windows");
         var foreground = new List<nint>();

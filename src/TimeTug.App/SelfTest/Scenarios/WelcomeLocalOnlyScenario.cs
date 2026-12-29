@@ -33,7 +33,7 @@ internal static class WelcomeLocalOnlyScenario
         await SelfTestRunner.WaitForFrameAsync(window, cancellation);
         var model = window.ViewModel;
         var box = window.AccountsList;
-        Task<bool> Wait(Func<bool> condition, int milliseconds) => rig.WaitFor(condition, milliseconds);
+        Task<bool> Wait(Func<bool> condition, int milliseconds) => ScenarioWait.UntilAsync(condition, milliseconds, cancellation);
 
         run.Check(await rig.WaitFor(() => rig.Broker.Calls.Contains("list")), "Windows was asked which accounts it lists: " + string.Join(", ", rig.Broker.Calls));
         run.Check(ScenarioUi.Invoke(window, "Get started"), "Get started is pressed");

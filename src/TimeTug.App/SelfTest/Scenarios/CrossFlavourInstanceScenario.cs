@@ -49,15 +49,7 @@ internal static class CrossFlavourInstanceScenario
 
             var pid = (int)processId!.Value;
             (nint Window, string Title, string Text)? notice = null;
-            var watch = Stopwatch.StartNew();
-            while (watch.Elapsed < TimeSpan.FromSeconds(30) && notice is null && !cancellation.IsCancellationRequested)
-            {
-                notice = NoticeProbe.Find(pid);
-                if (notice is null)
-                {
-                    await Task.Delay(250, cancellation);
-                }
-            }
+            await ScenarioWait.UntilAsync(() => (notice = NoticeProbe.Find(pid)) is not null, 30000, cancellation);
 
             run.Check(notice is not null, "the other distribution shows a notice");
             if (notice is { } shown)

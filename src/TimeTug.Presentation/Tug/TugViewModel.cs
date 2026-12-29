@@ -2,6 +2,7 @@ using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using TimeTug.Presentation.Abstractions;
 using TimeTug.Presentation.Engine;
+using TimeTug.Presentation.Wording;
 
 namespace TimeTug.Presentation.Tug;
 
@@ -257,7 +258,7 @@ public sealed class TugViewModel : ObservableObject
                 Clock(total),
                 true,
                 untilStart > UrgentThreshold ? TugTone.Calm : TugTone.Urgent,
-                _text.Format("Tug_Spoken_StartsIn", SpokenClock(total)));
+                _text.Format("Tug_Spoken_StartsIn", MeetingText.SpokenClock(total, _text, _culture)));
         }
 
         var elapsed = -untilStart;
@@ -272,7 +273,7 @@ public sealed class TugViewModel : ObservableObject
             _text.Format("Tug_StartedAgo", Compact(elapsed)),
             false,
             TugTone.Late,
-            _text.Format("Tug_Spoken_StartedAgo", SpokenDuration(elapsed)));
+            _text.Format("Tug_Spoken_StartedAgo", MeetingText.SpokenDuration(elapsed, _text, _culture)));
     }
 
     private void ApplyHeadline(Headline headline, bool raise)
@@ -306,64 +307,18 @@ public sealed class TugViewModel : ObservableObject
             : _text.Format("Tug_Minutes", total / 60);
     }
 
-    /// <summary>"4 minutes 5 seconds" for a countdown (seconds are rounded up by the caller).</summary>
-    private string SpokenClock(long totalSeconds)
-    {
-        var parts = new List<string>(3);
-        var hours = totalSeconds / 3600;
-        var minutes = totalSeconds % 3600 / 60;
-        var seconds = totalSeconds % 60;
-        if (hours > 0)
-        {
-            parts.Add(Plural("Tug_Spoken_Hour", hours));
-        }
-
-        if (minutes > 0)
-        {
-            parts.Add(Plural("Tug_Spoken_Minute", minutes));
-        }
-
-        if (seconds > 0)
-        {
-            parts.Add(Plural("Tug_Spoken_Second", seconds));
-        }
-
-        return string.Join(' ', parts);
-    }
-
-    /// <summary>"3 hours 40 minutes", whole minutes only; "less than a minute" below one.</summary>
-    private string SpokenDuration(TimeSpan duration)
-    {
-        var totalMinutes = Math.Max(0, (long)duration.TotalMinutes);
-        var parts = new List<string>(2);
-        if (totalMinutes / 60 > 0)
-        {
-            parts.Add(Plural("Tug_Spoken_Hour", totalMinutes / 60));
-        }
-
-        if (totalMinutes % 60 > 0)
-        {
-            parts.Add(Plural("Tug_Spoken_Minute", totalMinutes % 60));
-        }
-
-        return parts.Count == 0 ? _text.GetString("Tug_Spoken_LessThanAMinute") : string.Join(' ', parts);
-    }
-
-    private string Plural(string keyPrefix, long count) =>
-        count == 1 ? _text.GetString(keyPrefix + "_One") : _text.Format(keyPrefix + "_Other", count);
-
     private string BuildAnnouncement()
     {
         var untilStart = _request.Start - _time.GetUtcNow();
         if (untilStart > TimeSpan.Zero)
         {
-            return _text.Format("Tug_Announce_StartsIn", Title, SpokenDuration(untilStart));
+            return _text.Format("Tug_Announce_StartsIn", Title, MeetingText.SpokenDuration(untilStart, _text, _culture));
         }
 
         var elapsed = -untilStart;
         return elapsed < UrgentThreshold
             ? _text.Format("Tug_Announce_StartingNow", Title)
-            : _text.Format("Tug_Announce_StartedAgo", Title, SpokenDuration(elapsed));
+            : _text.Format("Tug_Announce_StartedAgo", Title, MeetingText.SpokenDuration(elapsed, _text, _culture));
     }
 
     /// <summary>"12:01 – 12:31 PM · Work · 4 people".</summary>
@@ -384,29 +339,9 @@ public sealed class TugViewModel : ObservableObject
     }
 
     /// <summary>"7:15 – 8:00 PM": the AM/PM marker is written once when both ends share it; "All day" for an all-day event.</summary>
-    private string BuildRange()
-    {
-        if (_request.IsAllDay)
-        {
-            return _text.GetString("Tug_AllDay");
-        }
-
-        var start = Clock(_request.Start);
-        var end = Clock(_request.End);
-        foreach (var marker in new[] { _culture.DateTimeFormat.AMDesignator, _culture.DateTimeFormat.PMDesignator })
-        {
-            if (marker.Length > 0 && start.EndsWith(" " + marker, StringComparison.Ordinal) && end.EndsWith(" " + marker, StringComparison.Ordinal))
-            {
-                return _text.Format("Tug_Range", start[..^(marker.Length + 1)], end);
-            }
-        }
-
-        return _text.Format("Tug_Range", start, end);
-    }
-
-    /// <summary>The short local time with a plain space, so the text is stable across Windows and ICU versions.</summary>
-    private string Clock(DateTimeOffset instant) =>
-        TimeZoneInfo.ConvertTime(instant, _time.LocalTimeZone).ToString("t", _culture).Replace(' ', ' ').Replace(' ', ' ');
+    private string BuildRange() => _request.IsAllDay
+        ? _text.GetString("Tug_AllDay")
+        : MeetingText.Range("Tug_Range", _request.Start, _request.End, _time.LocalTimeZone, _text, _culture);
 
     private string BuildHints()
     {
@@ -465,7 +400,7 @@ public sealed class TugViewModel : ObservableObject
 
     /// <summary>"1 minute", "5 minutes", "10 minutes".</summary>
     private string SnoozeTitle(TimeSpan duration) =>
-        Plural("Tug_SnoozeMinute", Math.Max(1, (long)Math.Round(duration.TotalMinutes, MidpointRounding.AwayFromZero)));
+        MeetingText.Plural("Tug_SnoozeMinute", Math.Max(1, (long)Math.Round(duration.TotalMinutes, MidpointRounding.AwayFromZero)), _text, _culture);
 
     private TugCommand.Snooze? SnoozeFor(string key) =>
         SnoozeChoices.FirstOrDefault(c => c.Key == key) is { } choice ? new TugCommand.Snooze(choice.Duration) : null;

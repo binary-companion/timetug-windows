@@ -1,6 +1,7 @@
 #if SELFTEST
 using Microsoft.UI.Xaml;
 using TimeTug.Platform.Broker;
+using TimeTug.Presentation.Accounts;
 using TimeTug.Presentation.Welcome;
 
 namespace TimeTug.App.SelfTest.Scenarios;
@@ -83,9 +84,9 @@ internal static class WelcomeBrokeredScenario
         rig.Broker.Interactive = null;
         run.Check(ScenarioUi.Invoke(window, "Continue"), "Continue is pressed again");
         run.Check(await rig.WaitFor(() => model.Step == WelcomeStep.Connected), "the window moves to step 3");
-        run.Check(await rig.WaitFor(() => model.Accounts.Accounts.Count == 1 && model.Accounts.Accounts[0].Summary.EndsWith("3 calendars", StringComparison.Ordinal)),
-            "step 3 names the account and its calendars: " + string.Join(" | ", model.Accounts.Accounts.Select(a => a.Summary)));
-        run.Check(model.Accounts.Accounts.Count == 1 && model.Accounts.Accounts[0].Summary == "Microsoft · me@example.com · 3 calendars", "\"Microsoft, 3 calendars\"");
+        run.Check(await rig.WaitFor(() => rig.Latest is { Accounts: [{ CalendarCount: 3 }] }), "the brokered account has three calendars");
+        run.Check(await rig.WaitFor(() => model.Accounts.ConnectedAccounts is [{ KindName: "Microsoft", Name: "me@example.com", StatusText: "Connected" }]),
+            "step 3 lists the account: " + string.Join(" | ", model.Accounts.ConnectedAccounts.Select(a => a.KindName + " " + a.Name + " " + a.StatusText)));
         run.Check(model.Accounts.ListAccounts is [{ Mark: TimeTug.Presentation.Accounts.ProviderMark.Microsoft, LogoAutomationName: "Microsoft logo", AutomationName: "Microsoft, me@example.com, Connected" }],
             "it is an ordinary Microsoft row with the Microsoft logo and no tag: " + string.Join(" | ", model.Accounts.ListAccounts.Select(a => a.AutomationName)));
         run.Check(await rig.WaitFor(() => model.Accounts.NextMeetingText.Contains("Design review", StringComparison.Ordinal) && model.Accounts.NextMeetingText.Contains("2:30", StringComparison.Ordinal)),
@@ -153,6 +154,7 @@ internal static class WelcomeBrokeredScenario
         run.Check(await rig.WaitFor(() => model.Accounts.WindowsAccountOffered), "(second pass) the Windows account is offered again (removing it from the engine is not a dismissal)");
         run.Check(model.Accounts.ListAccounts is [{ IsPending: true, StatusText: "Ready to connect" }], "(second pass) its row is in the box again, ready to connect");
         run.Check(await rig.WaitFor(() => window.Continue.IsEnabled), "(second pass) Continue is enabled");
+        await rig.Settle(900);
         await run.ShotAsync(window, "second-connect");
 
         // An account is added with + (the Microsoft picker, answered by the scripted broker): it is the Windows account, so nothing is offered any more.

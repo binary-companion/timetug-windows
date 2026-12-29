@@ -92,22 +92,8 @@ internal sealed class TugRig : IDisposable
 
     public bool Check(bool condition, string name) => Run.Check(condition, name);
 
-    public async Task<bool> WaitFor(Func<bool> condition, int milliseconds = 6000)
-    {
-        // Wall-clock bound (not a count of polls), so a stalled UI thread on a slow runner lengthens the wait instead of ending it early.
-        var clock = System.Diagnostics.Stopwatch.StartNew();
-        while (clock.ElapsedMilliseconds < milliseconds)
-        {
-            if (condition())
-            {
-                return true;
-            }
-
-            await Task.Delay(50, _cancellation);
-        }
-
-        return condition();
-    }
+    public Task<bool> WaitFor(Func<bool> condition, int milliseconds = 6000) =>
+        ScenarioWait.UntilAsync(condition, milliseconds, _cancellation);
 
     public Task Settle(int milliseconds = 1200) => Task.Delay(milliseconds, _cancellation);
 

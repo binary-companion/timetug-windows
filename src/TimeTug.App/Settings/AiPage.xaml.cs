@@ -4,6 +4,7 @@ using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
+using TimeTug.App.Services;
 using TimeTug.Presentation.Abstractions;
 using TimeTug.Presentation.Settings;
 using Windows.System;
@@ -156,7 +157,7 @@ public sealed partial class AiPage : UserControl
     {
         if (!_syncing)
         {
-            await ChangeAsync(() => _model.SetOnAsync(DuplicatesSwitch.IsOn));
+            await UiHandler.RunAsync(() => _model.SetOnAsync(DuplicatesSwitch.IsOn));
         }
     }
 
@@ -164,7 +165,7 @@ public sealed partial class AiPage : UserControl
     {
         if (!_syncing && ChoiceBox.SelectedIndex >= 0)
         {
-            await ChangeAsync(() => _model.ChooseAsync(ChoiceBox.SelectedIndex));
+            await UiHandler.RunAsync(() => _model.ChooseAsync(ChoiceBox.SelectedIndex));
         }
     }
 
@@ -172,7 +173,7 @@ public sealed partial class AiPage : UserControl
     {
         if (!_syncing)
         {
-            await ChangeAsync(() => _model.SetConsentAsync(ConsentBox.IsChecked == true));
+            await UiHandler.RunAsync(() => _model.SetConsentAsync(ConsentBox.IsChecked == true));
         }
     }
 
@@ -189,7 +190,7 @@ public sealed partial class AiPage : UserControl
     private async void OnSaveKey(object sender, RoutedEventArgs e)
     {
         var key = KeyBox.Password;
-        await ChangeAsync(async () =>
+        await UiHandler.RunAsync(async () =>
         {
             // The box is emptied only once the key is stored, so a failure does not lose what was typed.
             if (await _model.SaveKeyAsync(key) && KeyBox.Password == key)
@@ -199,7 +200,7 @@ public sealed partial class AiPage : UserControl
         });
     }
 
-    private async void OnRemoveKey(object sender, RoutedEventArgs e) => await ChangeAsync(_model.RemoveKeyAsync);
+    private async void OnRemoveKey(object sender, RoutedEventArgs e) => await UiHandler.RunAsync(_model.RemoveKeyAsync);
 
     private async void OnModelLostFocus(object sender, RoutedEventArgs e) => await CommitModelAsync();
 
@@ -211,9 +212,9 @@ public sealed partial class AiPage : UserControl
         }
     }
 
-    private Task CommitModelAsync() => _syncing || !_model.HasProvider ? Task.CompletedTask : ChangeAsync(() => _model.SetModelAsync(ModelBox.Text));
+    private Task CommitModelAsync() => _syncing || !_model.HasProvider ? Task.CompletedTask : UiHandler.RunAsync(() => _model.SetModelAsync(ModelBox.Text));
 
-    private async void OnTest(object sender, RoutedEventArgs e) => await ChangeAsync(() => _model.TestAsync(ModelBox.Text));
+    private async void OnTest(object sender, RoutedEventArgs e) => await UiHandler.RunAsync(() => _model.TestAsync(ModelBox.Text));
 
     private void OnForget(object sender, RoutedEventArgs e) => _model.BeginForget();
 
@@ -235,7 +236,7 @@ public sealed partial class AiPage : UserControl
             var result = await dialog.ShowAsync();
             if (result == ContentDialogResult.Primary)
             {
-                await ChangeAsync(_model.ForgetLearnedCorrectionsAsync);
+                await UiHandler.RunAsync(_model.ForgetLearnedCorrectionsAsync);
             }
             else
             {
@@ -245,18 +246,6 @@ public sealed partial class AiPage : UserControl
         finally
         {
             _asking = false;
-        }
-    }
-
-    private static async Task ChangeAsync(Func<Task> change)
-    {
-        try
-        {
-            await change();
-        }
-        catch (Exception ex) when (ex is ObjectDisposedException or InvalidOperationException)
-        {
-            // The window is closing; there is nobody left to tell.
         }
     }
 }

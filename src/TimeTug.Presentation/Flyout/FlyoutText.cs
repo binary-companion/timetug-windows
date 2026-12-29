@@ -1,5 +1,6 @@
 using System.Globalization;
 using TimeTug.Presentation.Abstractions;
+using TimeTug.Presentation.Wording;
 
 namespace TimeTug.Presentation.Flyout;
 
@@ -63,40 +64,16 @@ public sealed class FlyoutText(ILocalizer text, CultureInfo culture)
     }
 
     /// <summary>"3 hours 40 minutes", for a screen reader; whole minutes, "less than a minute" below one (Mac: <c>spokenDuration</c>).</summary>
-    public string SpokenDuration(TimeSpan span)
-    {
-        var minutes = Math.Max(0, (long)span.TotalMinutes);
-        var parts = new List<string>(2);
-        if (minutes / 60 > 0)
-        {
-            parts.Add(Plural("Tug_Spoken_Hour", minutes / 60));
-        }
-
-        if (minutes % 60 > 0)
-        {
-            parts.Add(Plural("Tug_Spoken_Minute", minutes % 60));
-        }
-
-        return parts.Count == 0 ? text.GetString("Tug_Spoken_LessThanAMinute") : string.Join(' ', parts);
-    }
+    public string SpokenDuration(TimeSpan span) => MeetingText.SpokenDuration(span, text, culture);
 
     /// <summary>"7:15 PM": the short local time with a plain space so the text is stable across Windows and ICU versions (Mac: <c>clock</c>).</summary>
-    public string Clock(DateTimeOffset instant, TimeZoneInfo zone) =>
-        TimeZoneInfo.ConvertTime(instant, zone).ToString("t", culture).Replace(' ', ' ').Replace(' ', ' ');
+    public string Clock(DateTimeOffset instant, TimeZoneInfo zone) => MeetingText.Clock(instant, zone, culture);
 
     /// <summary>"7:15 – 8:00 PM": the AM/PM marker is written once when both ends share it (Mac: <c>range</c>).</summary>
-    public string Range(DateTimeOffset start, DateTimeOffset end, TimeZoneInfo zone)
-    {
-        var (a, b) = RangeEnds(start, end, zone);
-        return Format("Flyout_Range", a, b);
-    }
+    public string Range(DateTimeOffset start, DateTimeOffset end, TimeZoneInfo zone) => MeetingText.Range("Flyout_Range", start, end, zone, text, culture);
 
     /// <summary>"7:15 to 8:00 PM" for a screen reader.</summary>
-    public string SpokenRange(DateTimeOffset start, DateTimeOffset end, TimeZoneInfo zone)
-    {
-        var (a, b) = RangeEnds(start, end, zone);
-        return Format("Flyout_Spoken_Range", a, b);
-    }
+    public string SpokenRange(DateTimeOffset start, DateTimeOffset end, TimeZoneInfo zone) => MeetingText.Range("Flyout_Spoken_Range", start, end, zone, text, culture);
 
     /// <summary>The provider's wording for the Join button's tooltip (Mac: <c>JoinLabel.text</c>).</summary>
     public string JoinLabel(Uri url)
@@ -132,24 +109,6 @@ public sealed class FlyoutText(ILocalizer text, CultureInfo culture)
         var pattern = culture.DateTimeFormat.MonthDayPattern.Replace("MMMM", "MMM", StringComparison.Ordinal);
         return TimeZoneInfo.ConvertTime(now, zone).ToString(pattern, culture);
     }
-
-    private (string Start, string End) RangeEnds(DateTimeOffset start, DateTimeOffset end, TimeZoneInfo zone)
-    {
-        var a = Clock(start, zone);
-        var b = Clock(end, zone);
-        foreach (var marker in new[] { culture.DateTimeFormat.AMDesignator, culture.DateTimeFormat.PMDesignator })
-        {
-            if (marker.Length > 0 && a.EndsWith(" " + marker, StringComparison.Ordinal) && b.EndsWith(" " + marker, StringComparison.Ordinal))
-            {
-                return (a[..^(marker.Length + 1)], b);
-            }
-        }
-
-        return (a, b);
-    }
-
-    private string Plural(string keyPrefix, long count) =>
-        count == 1 ? text.GetString(keyPrefix + "_One") : Format(keyPrefix + "_Other", count);
 
     private string Format(string key, params object[] arguments) => string.Format(culture, text.GetString(key), arguments);
 }

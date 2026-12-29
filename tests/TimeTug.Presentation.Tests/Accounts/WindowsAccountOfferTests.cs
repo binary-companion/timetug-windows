@@ -42,7 +42,7 @@ public class WindowsAccountOfferTests
     public void An_unconfigured_brokered_kind_offers_nothing_even_when_windows_lists_an_account()
     {
         var kinds = Kinds.Select(k => k.Id == "microsoft-brokered" ? k with { IsConfigured = false } : k).ToList();
-        var rig = Create(Named, first: TimeTug.Presentation.Tests.Welcome.States.Empty(kinds));
+        var rig = Create(Named, first: States.Empty(kinds));
         rig.Model.WindowsAccountOffered.Should().BeFalse();
         rig.Model.ListingPending.Should().BeFalse();
     }
@@ -52,7 +52,7 @@ public class WindowsAccountOfferTests
     {
         // Offering must agree with what pressing Continue can do: a kind the account menu would not offer cannot be added by Continue either.
         var kinds = Kinds.Select(k => k.Id == "microsoft-brokered" ? k with { Authorization = "system" } : k).ToList();
-        var rig = Create(Named, first: TimeTug.Presentation.Tests.Welcome.States.Empty(kinds));
+        var rig = Create(Named, first: States.Empty(kinds));
 
         rig.Model.WindowsAccountOffered.Should().BeFalse();
         rig.Model.ListingPending.Should().BeFalse();
@@ -62,7 +62,7 @@ public class WindowsAccountOfferTests
     public void The_windows_account_row_is_named_microsoft_whatever_the_engine_calls_the_kind()
     {
         var kinds = Kinds.Select(k => k.Id == "microsoft-brokered" ? k with { DisplayName = "Microsoft account on this PC" } : k).ToList();
-        var rig = Create(Named, first: TimeTug.Presentation.Tests.Welcome.States.Empty(kinds));
+        var rig = Create(Named, first: States.Empty(kinds));
 
         rig.Engine.Push(States.With([Account("p", "microsoft-brokered", "me@example.com")], kinds: kinds));
 

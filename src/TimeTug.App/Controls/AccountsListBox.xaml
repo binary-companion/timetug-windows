@@ -2,13 +2,13 @@
     x:Class="TimeTug.App.Controls.AccountsListBox"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    xmlns:welcome="using:TimeTug.Presentation.Welcome"
+    xmlns:accounts="using:TimeTug.Presentation.Accounts"
     xmlns:settings="using:TimeTug.App.Settings"
     xmlns:controls="using:TimeTug.App.Controls">
   <UserControl.Resources>
     <!-- A row: the service logo (or a generic glyph), the name, the status in words (with a warning mark when the person is needed), the repeating-events
          notice and, when the account needs the person, "Sign in again". Its text is decided by the view model. -->
-    <DataTemplate x:Key="AccountRowTemplate" x:DataType="welcome:ConnectedAccount">
+    <DataTemplate x:Key="AccountRowTemplate" x:DataType="accounts:ConnectedAccount">
       <Grid settings:SettingsHighlight.Id="{x:Bind settings:SettingsHighlight.AccountId(ConnectionId)}">
        <Grid ColumnSpacing="12" Padding="4,8">
         <Grid.ColumnDefinitions>

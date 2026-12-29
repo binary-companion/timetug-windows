@@ -1,7 +1,7 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using TimeTug.Presentation.Abstractions;
 using TimeTug.Presentation.Engine;
-using TimeTug.Presentation.Welcome;
+using TimeTug.Presentation.Accounts;
 
 namespace TimeTug.Presentation.Settings;
 
@@ -36,39 +36,31 @@ public sealed record CalendarSectionView(
 /// is one <c>settings.apply</c> patch whose key lists are built by <see cref="CalendarKeyEdits"/>. A refused patch makes the page rebuild
 /// from the engine's values and shows a message. Nothing here decides what tugs.
 /// </summary>
-public sealed class CalendarsViewModel : ObservableObject, IDisposable
+public sealed class CalendarsViewModel : EngineSettingsPaneViewModel
 {
     private readonly IEngineClient _engine;
-    private readonly ISettingsClient _settings;
-    private readonly IUiDispatcher _ui;
     private readonly ILocalizer _text;
     private readonly bool _showAccountProblems;
-    private readonly IDisposable _subscription;
     private EngineSettingsView _view = EngineSettingsView.Defaults;
     private IReadOnlyList<CalendarGroup> _groups = [];
     private IReadOnlyList<CalendarEntry> _system = [];
     private IReadOnlyList<AccountInfo> _accounts = [];
     private string _signature = string.Empty;
-    private bool _disposed;
 
     /// <param name="showAccountProblems">
     /// True for the first-run window, whose list replaces its per-account cards: an account that needs the person gets a line under its header, and one
     /// with no calendar to list still gets its header. False in Settings, where the Accounts pane carries the status.
     /// </param>
     public CalendarsViewModel(IEngineClient engine, ISettingsClient settings, IUiDispatcher ui, ILocalizer text, bool showAccountProblems = false)
+        : base(settings, ui, text)
     {
         ArgumentNullException.ThrowIfNull(engine);
-        ArgumentNullException.ThrowIfNull(settings);
-        ArgumentNullException.ThrowIfNull(ui);
-        ArgumentNullException.ThrowIfNull(text);
         _engine = engine;
-        _settings = settings;
-        _ui = ui;
         _text = text;
         _showAccountProblems = showAccountProblems;
         Sections = [];
         SystemRows = [];
-        _subscription = engine.State.Subscribe(new ActionObserver<AppState>(state => OnUi(() => Apply(state))));
+        Listen(engine);
     }
 
     /// <summary>The search catalog's ids (a calendar's is the prefix plus its key).</summary>
@@ -126,21 +118,6 @@ public sealed class CalendarsViewModel : ObservableObject, IDisposable
 
     public bool SkipAllDay => _view.SkipAllDayEvents;
 
-    /// <summary>Why the last change was not saved, or null.</summary>
-    public string? Message
-    {
-        get;
-        private set
-        {
-            if (SetProperty(ref field, value))
-            {
-                OnPropertyChanged(nameof(HasMessage));
-            }
-        }
-    }
-
-    public bool HasMessage => Message is not null;
-
     /// <summary>The Tug switch of one calendar. A calendar the engine does not list is ignored.</summary>
     public Task SetCalendarTugAsync(string key, bool on) =>
         Lists(key) ? ApplyAsync(p => CalendarKeyEdits.SetTug(p, [key], on)) : Task.CompletedTask;
@@ -170,17 +147,6 @@ public sealed class CalendarsViewModel : ObservableObject, IDisposable
 
     public Task SetSkipAllDayAsync(bool value) => ApplyAsync(p => p with { SkipAllDayEvents = value });
 
-    public void Dispose()
-    {
-        if (_disposed)
-        {
-            return;
-        }
-
-        _disposed = true;
-        _subscription.Dispose();
-    }
-
     private bool Lists(string key) => Find(key) is not null;
 
     private CalendarEntry? Find(string key) =>
@@ -189,35 +155,25 @@ public sealed class CalendarsViewModel : ObservableObject, IDisposable
     /// <summary>Sends one patch. On a refusal the page is told to rebuild from the engine's values and a message is shown. True when the engine took it.</summary>
     private async Task<bool> ApplyAsync(Func<EngineSettingsPatch, EngineSettingsPatch> edit)
     {
-        var result = await _settings.ApplyAsync(edit).ConfigureAwait(false);
+        var result = await SettingsClient.ApplyAsync(edit).ConfigureAwait(false);
         var applied = result.IsApplied;
         OnUi(() =>
         {
-            if (_disposed)
-            {
-                return;
-            }
-
             if (applied)
             {
                 Message = null;
                 return;
             }
 
-            Message = _text.GetString("Settings_ChangeNotSaved");
+            Message = ChangeNotSaved;
             Rebuild(force: true);
             OnPropertyChanged(nameof(SkipAllDay));
         });
         return applied;
     }
 
-    private void Apply(AppState state)
+    protected override void Apply(AppState state)
     {
-        if (_disposed)
-        {
-            return;
-        }
-
         var skipped = _view.SkipAllDayEvents;
         _view = state.Settings;
         _groups = state.CalendarGroups;
@@ -326,16 +282,4 @@ public sealed class CalendarsViewModel : ObservableObject, IDisposable
         _text.GetString(calendar.IsShown ? "Calendars_HideToolTip" : "Calendars_ShowToolTip"),
         calendar.IsShown ? string.Empty : _text.GetString("Calendars_TugNeedsShownToolTip"),
         Ids.CalendarPrefix + calendar.Key);
-
-    private void OnUi(Action action)
-    {
-        if (_ui.HasThreadAccess)
-        {
-            action();
-        }
-        else
-        {
-            _ui.Post(action);
-        }
-    }
 }

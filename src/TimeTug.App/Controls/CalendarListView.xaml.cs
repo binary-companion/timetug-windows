@@ -4,6 +4,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
+using TimeTug.App.Services;
 using TimeTug.App.Settings;
 using TimeTug.App.Theming;
 using TimeTug.Presentation.Abstractions;
@@ -249,18 +250,26 @@ public sealed partial class CalendarListView : UserControl
         IsHitTestVisible = false,
     };
 
-    private StackPanel SectionHeader(CalendarSectionView section)
+    private Grid SectionHeader(CalendarSectionView section)
     {
-        var panel = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(4, 16, 4, 6) };
+        // A horizontal StackPanel measures the account details at infinite width, clipping the address in narrow windows.
+        var panel = new Grid { ColumnSpacing = 8, Margin = new Thickness(4, 16, 4, 6) };
+        panel.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        panel.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        panel.ColumnDefinitions.Add(new ColumnDefinition());
         panel.Children.Add(new FontIcon { Glyph = GlyphOf(section), FontSize = 16 });
-        panel.Children.Add(new TextBlock { Text = section.Title, Style = (Style)Application.Current.Resources["BodyStrongTextBlockStyle"], VerticalAlignment = VerticalAlignment.Center });
-        panel.Children.Add(new TextBlock
+        var title = new TextBlock { Text = section.Title, Style = (Style)Application.Current.Resources["BodyStrongTextBlockStyle"], VerticalAlignment = VerticalAlignment.Center };
+        var details = new TextBlock
         {
             Text = section.SubtitleText,
             Style = (Style)Resources["SecondaryTextStyle"],
             VerticalAlignment = VerticalAlignment.Center,
-            TextTrimming = TextTrimming.CharacterEllipsis,
-        });
+            TextWrapping = TextWrapping.Wrap,
+        };
+        Grid.SetColumn(title, 1);
+        Grid.SetColumn(details, 2);
+        panel.Children.Add(title);
+        panel.Children.Add(details);
         AutomationProperties.SetHeadingLevel(panel, Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel.Level2);
         AutomationProperties.SetName(panel, section.Title + " " + section.SubtitleText);
         return panel;
@@ -300,7 +309,7 @@ public sealed partial class CalendarListView : UserControl
         {
             if (!_syncing)
             {
-                await ChangeAsync(() => _model!.SetGroupTugAsync(group.SourceId, group.AccountName, toggle.IsOn));
+                await UiHandler.RunAsync(() => _model!.SetGroupTugAsync(group.SourceId, group.AccountName, toggle.IsOn));
             }
         };
         Grid.SetColumn(toggle, 2);
@@ -366,18 +375,6 @@ public sealed partial class CalendarListView : UserControl
         return card;
     }
 
-    private static async Task ChangeAsync(Func<Task> change)
-    {
-        try
-        {
-            await change();
-        }
-        catch (Exception ex) when (ex is ObjectDisposedException or InvalidOperationException)
-        {
-            // The window is closing; there is nobody left to tell.
-        }
-    }
-
     /// <summary>One calendar's controls: the visibility checkbox in the calendar's colour, its name and the Tug switch.</summary>
     private sealed class RowControls
     {
@@ -394,7 +391,7 @@ public sealed partial class CalendarListView : UserControl
             {
                 if (!_list._syncing)
                 {
-                    await ChangeAsync(() => _list._model!.SetCalendarShownAsync(Key, Show.IsChecked == true));
+                    await UiHandler.RunAsync(() => _list._model!.SetCalendarShownAsync(Key, Show.IsChecked == true));
                 }
             }
 
@@ -406,7 +403,7 @@ public sealed partial class CalendarListView : UserControl
             {
                 if (!_list._syncing)
                 {
-                    await ChangeAsync(() => _list._model!.SetCalendarTugAsync(Key, Tug.IsOn));
+                    await UiHandler.RunAsync(() => _list._model!.SetCalendarTugAsync(Key, Tug.IsOn));
                 }
             };
             Apply(row);

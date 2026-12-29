@@ -38,23 +38,7 @@ internal static class SettingsShellScenario
         var run = new ScenarioRun(options);
         FlyoutWindow.IgnoreSystemDeactivation = true;
 
-        // Polls until the condition holds or the time (wall clock, not a count of polls) is up: a stalled UI thread on a slow
-        // runner makes the wait longer, never the check flakier.
-        async Task<bool> WaitFor(Func<bool> condition, int milliseconds = 8000)
-        {
-            var clock = System.Diagnostics.Stopwatch.StartNew();
-            while (clock.ElapsedMilliseconds < milliseconds)
-            {
-                if (condition())
-                {
-                    return true;
-                }
-
-                await Task.Delay(25, cancellation);
-            }
-
-            return condition();
-        }
+        Task<bool> WaitFor(Func<bool> condition, int milliseconds = 8000) => ScenarioWait.UntilAsync(condition, milliseconds, cancellation);
 
         var queue = DispatcherQueue.GetForCurrentThread();
         var diagnostics = new RecordingDiagnostics();
@@ -118,7 +102,7 @@ internal static class SettingsShellScenario
             await WaitFor(() => ReferenceEquals(window.Navigation.SelectedItem, items[(int)pane]) && HeadingOf(window.CurrentPage) == panes.PaneTitle(pane), 4000);
             var heading = HeadingOf(window.CurrentPage);
             run.Check(ReferenceEquals(window.Navigation.SelectedItem, items[(int)pane]) && heading == panes.PaneTitle(pane), $"{pane} opens its page with its title: {heading}");
-            await Task.Delay(300, cancellation);
+            await SelfTestRunner.WaitForFrameAsync(window, cancellation, 900);
             await run.ShotAsync(window, "pane-" + pane.ToString().ToLowerInvariant());
         }
 
@@ -148,6 +132,7 @@ internal static class SettingsShellScenario
             run.Check(await WaitFor(() => window.Shell.Destination == GeneralDestination.About), "choosing About drills into it");
             await WaitFor(() => general.Back.Visibility == Visibility.Visible && general.Title.Text == "About" && general.HubPanel.Visibility == Visibility.Collapsed, 4000);
             run.Check(general.Back.Visibility == Visibility.Visible && general.Title.Text == "About" && general.HubPanel.Visibility == Visibility.Collapsed, "About shows its title and a back button");
+            await SelfTestRunner.WaitForFrameAsync(window, cancellation, 900);
             await run.ShotAsync(window, "about");
             run.Check(ScenarioUi.Invoke(window, "Back to General"), "the back button is named and can be pressed");
             run.Check(await WaitFor(() => window.Shell.Destination is null), "back returns to the hub");
@@ -179,8 +164,7 @@ internal static class SettingsShellScenario
         run.Check(((IReadOnlyList<SettingsSearchResult>?)window.SearchBox.ItemsSource)?.Any(r => r.Title.Contains("Update", StringComparison.OrdinalIgnoreCase)) != true, "no Software Update entry is offered");
         window.TypeInSearch("version");
         window.SearchBox.IsSuggestionListOpen = true;
-        await Task.Delay(600, cancellation);
-        await run.ShotAsync(window, "search-results");
+        await run.PopupShotAsync(window, "search-results", cancellation);
 
         // The About entry opens the About page and tints its title for about a second and a half.
         var revealed = System.Diagnostics.Stopwatch.StartNew();
@@ -267,7 +251,7 @@ internal static class SettingsShellScenario
             await WaitFor(() => flyoutWindow.ProblemRows.Count == 1, 4000);
             run.Check(ScenarioUi.Invoke(flyoutWindow, "Open Accounts to look at you@example.com"), "Open Accounts is pressed on the problem row");
             run.Check(
-                await WaitFor(() => !flyout.IsOpen && window.Shell.SelectedPane == SettingsPane.Accounts && window.Shell.HighlightedId == TimeTug.Presentation.Welcome.AccountsViewModel.Ids.AccountPrefix + "conn-1"),
+                await WaitFor(() => !flyout.IsOpen && window.Shell.SelectedPane == SettingsPane.Accounts && window.Shell.HighlightedId == TimeTug.Presentation.Accounts.AccountsViewModel.Ids.AccountPrefix + "conn-1"),
                 $"the flyout closes and the same Settings window is on Accounts with that account tinted: {window.Shell.SelectedPane}, {window.Shell.HighlightedId}");
             run.Check(factory.Created == 2 && settings.IsOpen, "no second Settings window was made: " + factory.Created);
             flyoutWindow = null;
@@ -359,10 +343,10 @@ internal static class SettingsShellScenario
         run.Check(FrameworkElementAutomationPeer.CreatePeerForElement(card)?.GetName() == "Probe card", "SettingsCard takes an explicit automation name");
         var expandedHeight = expander.ActualHeight;
         expander.IsExpanded = false;
-        await PollAsync(() => expander.ActualHeight < expandedHeight, 4000, cancellation);
+        await ScenarioWait.UntilAsync(() => expander.ActualHeight < expandedHeight, 4000, cancellation);
         var collapsed = expander.ActualHeight;
         expander.IsExpanded = true;
-        await PollAsync(() => expander.ActualHeight > collapsed, 4000, cancellation);
+        await ScenarioWait.UntilAsync(() => expander.ActualHeight > collapsed, 4000, cancellation);
         run.Check(expander.ActualHeight > collapsed, $"SettingsExpander collapses and expands: {collapsed:0} -> {expander.ActualHeight:0}");
         var peer = FrameworkElementAutomationPeer.CreatePeerForElement(expander);
         run.Info("SettingsExpander name with only a Header set: '" + peer?.GetName() + "'");
@@ -408,23 +392,6 @@ internal static class SettingsShellScenario
             return found is not null;
         }, 2000);
         return found;
-    }
-
-    /// <summary>Polls until the condition holds or the wall-clock time is up.</summary>
-    private static async Task<bool> PollAsync(Func<bool> condition, int milliseconds, CancellationToken cancellation)
-    {
-        var clock = System.Diagnostics.Stopwatch.StartNew();
-        while (clock.ElapsedMilliseconds < milliseconds)
-        {
-            if (condition())
-            {
-                return true;
-            }
-
-            await Task.Delay(25, cancellation);
-        }
-
-        return condition();
     }
 
     /// <summary>The tint's opacity over time since the reveal: the halo that was found and every sample taken (time in ms, opacity).</summary>

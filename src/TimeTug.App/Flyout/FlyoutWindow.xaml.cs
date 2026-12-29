@@ -1,12 +1,11 @@
-using Microsoft.UI;
 using Microsoft.UI.Composition.SystemBackdrops;
-using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Animation;
+using TimeTug.App.Theming;
 using TimeTug.Platform.Flyout;
 using TimeTug.Platform.Tug;
 using TimeTug.Presentation.Abstractions;
@@ -51,16 +50,7 @@ internal sealed partial class FlyoutWindow : Window
         _settings = settings;
         InitializeComponent();
         Title = text.GetString("Flyout_WindowTitle");
-        if (AppWindow.Presenter is OverlappedPresenter presenter)
-        {
-            presenter.SetBorderAndTitleBar(false, false);
-            presenter.IsResizable = false;
-            presenter.IsMaximizable = false;
-            presenter.IsMinimizable = false;
-            presenter.IsAlwaysOnTop = true;
-        }
-
-        AppWindow.IsShownInSwitchers = false;
+        BorderlessWindow.Configure(this);
         // Each window loads its own copy of the app picture (a brush shared between windows came out empty in the second one).
         foreach (var icon in new[] { HeaderIcon, NoMoreIcon, EmptyIcon })
         {
@@ -189,23 +179,9 @@ internal sealed partial class FlyoutWindow : Window
         _dark = look.Dark;
         Root.RequestedTheme = look.HighContrast ? ElementTheme.Default : look.Dark ? ElementTheme.Dark : ElementTheme.Light;
         var acrylic = look.Backdrop == FlyoutBackdrop.Material && DesktopAcrylicController.IsSupported();
-        if (acrylic)
-        {
-            if (SystemBackdrop is not DesktopAcrylicBackdrop || themeChanged)
-            {
-                SystemBackdrop = new DesktopAcrylicBackdrop();
-            }
-
-            // A fully transparent brush still takes hits, so a click anywhere in the window reaches it.
-            Root.Background = new SolidColorBrush(Colors.Transparent);
-        }
-        else
-        {
-            SystemBackdrop = null;
-            Root.Background = look.HighContrast ? FlyoutPalette.For(_dark, true).CardFill : SolidFill();
-        }
-
-        Backdrop = acrylic ? FlyoutBackdrop.Material : FlyoutBackdrop.Solid;
+        var solid = look.HighContrast ? FlyoutPalette.For(_dark, true).CardFill : SolidFill();
+        var present = themeChanged ? null : SystemBackdrop as DesktopAcrylicBackdrop;
+        Backdrop = WindowBackdrop.Apply(this, Root, acrylic ? present ?? new DesktopAcrylicBackdrop() : null, solid);
         if (look.HighContrast != _palette.IsContrast || themeChanged)
         {
             _palette = FlyoutPalette.For(_dark, look.HighContrast);

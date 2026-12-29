@@ -1,7 +1,7 @@
 using TimeTug.Presentation.Abstractions;
 using TimeTug.Presentation.Engine;
 
-namespace TimeTug.Presentation.Welcome;
+namespace TimeTug.Presentation.Accounts;
 
 /// <summary>Why a connected account needs the person, in words ("Sign in again"), for the places that show a short line instead of the account's full status.</summary>
 public static class AccountProblems

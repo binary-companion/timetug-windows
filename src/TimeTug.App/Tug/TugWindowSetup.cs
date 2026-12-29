@@ -1,11 +1,10 @@
-using Microsoft.UI;
-using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Animation;
+using TimeTug.App.Theming;
 using TimeTug.Platform.Tug;
 using TimeTug.Presentation.Tug;
 using Windows.Foundation;
@@ -25,16 +24,7 @@ internal static class TugWindowSetup
     {
         var monitor = plan.Monitor;
         var appWindow = window.AppWindow;
-        if (appWindow.Presenter is OverlappedPresenter presenter)
-        {
-            presenter.SetBorderAndTitleBar(false, false);
-            presenter.IsResizable = false;
-            presenter.IsMaximizable = false;
-            presenter.IsMinimizable = false;
-            presenter.IsAlwaysOnTop = true;
-        }
-
-        appWindow.IsShownInSwitchers = false;
+        BorderlessWindow.Configure(window);
         var handle = WindowNative.GetWindowHandle(window);
         TugWindowChrome.StyleAsFullMonitorOverlay(handle);
         if (!activate)
@@ -60,17 +50,8 @@ internal static class TugWindowSetup
     /// <summary>Acrylic with a navy tint, or a solid fill when transparency is off, acrylic is unavailable or a contrast theme is on.</summary>
     public static void ApplyBackdrop(Window window, Panel root, TugViewModel model, TugTheme theme)
     {
-        if (model.Backdrop == TugBackdropKind.Acrylic && TugBackdrop.IsSupported)
-        {
-            window.SystemBackdrop = new TugBackdrop();
-            // A fully transparent brush still takes hits, so a click on any part of the screen reaches the window.
-            root.Background = new SolidColorBrush(Colors.Transparent);
-        }
-        else
-        {
-            root.Background = theme.Window;
-        }
-
+        var acrylic = model.Backdrop == TugBackdropKind.Acrylic && TintedAcrylicBackdrop.IsSupported;
+        WindowBackdrop.Apply(window, root, acrylic ? TintedAcrylicBackdrop.Navy() : null, theme.Window);
         root.RequestedTheme = theme.WindowIsDark ? ElementTheme.Dark : ElementTheme.Light;
     }
 

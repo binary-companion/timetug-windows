@@ -1,5 +1,5 @@
 using TimeTug.Presentation.Diagnostics;
-using TimeTug.Presentation.Welcome;
+using TimeTug.Presentation.Accounts;
 
 namespace TimeTug.Presentation.Settings;
 

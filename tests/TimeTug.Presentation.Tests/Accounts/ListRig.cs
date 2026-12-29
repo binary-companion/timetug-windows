@@ -4,7 +4,6 @@ using TimeTug.Presentation.Accounts;
 using TimeTug.Presentation.Engine;
 using TimeTug.Presentation.Tests.Settings;
 using TimeTug.Presentation.Tests.Welcome;
-using TimeTug.Presentation.Welcome;
 
 namespace TimeTug.Presentation.Tests.Accounts;
 
@@ -50,7 +49,7 @@ internal sealed class ListRig
 
     public static IReadOnlyList<AccountKindInfo> Kinds => AccountsBrokeredTests.KindsWithBrokered;
 
-    private ListRig(FakeEngineClient engine, AccountsViewModel model, AccountsBrokeredTests.FakeIntent intent, FakeListing source, FakeDismissals dismissals)
+    private ListRig(FakeEngineClient engine, AccountsViewModel model, FakeIntent intent, FakeListing source, FakeDismissals dismissals)
     {
         Dismissals = dismissals;
         Engine = engine;
@@ -63,7 +62,7 @@ internal sealed class ListRig
 
     public AccountsViewModel Model { get; }
 
-    public AccountsBrokeredTests.FakeIntent Intent { get; }
+    public FakeIntent Intent { get; }
 
     public FakeListing Source { get; }
 
@@ -77,7 +76,7 @@ internal sealed class ListRig
         var model = new AccountsViewModel(engine, new ImmediateDispatcher(), new ReswLocalizer(), TimeProvider.System);
         var dismissals = new FakeDismissals(dismissed);
         model.Dismissals = dismissals;
-        var intent = new AccountsBrokeredTests.FakeIntent(engine.Sent);
+        var intent = new FakeIntent(engine.Sent);
         model.BrokerIntents = intent;
         var source = new FakeListing(listing);
         if (gated)

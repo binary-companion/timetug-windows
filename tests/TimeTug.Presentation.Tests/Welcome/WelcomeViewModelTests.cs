@@ -95,21 +95,24 @@ public class WelcomeViewModelTests
         model.CanContinue.Should().BeTrue();
         await model.ContinueCommand.ExecuteAsync(null);
         model.Step.Should().Be(WelcomeStep.Connected);
-        model.Accounts.Accounts.Should().ContainSingle().Which.Summary.Should().Be("Google · you@example.com · 3 calendars");
+        var connected = model.Accounts.ConnectedAccounts.Should().ContainSingle().Subject;
+        connected.KindName.Should().Be("Google");
+        connected.Name.Should().Be("you@example.com");
+        connected.StatusText.Should().Be("Connected");
         model.Accounts.NextMeetingText.Should().Contain("Design review").And.Contain("2:30");
         model.Accounts.IsBusy.Should().BeFalse();
     }
 
     [Fact]
-    public async Task The_summary_says_one_calendar_or_none_yet()
+    public async Task The_connected_row_follows_the_engines_state()
     {
         var (engine, model) = Create();
         await model.ConnectAsync("google");
-        engine.Push(States.With([States.Google(calendars: 1)]));
-        model.Accounts.Accounts[0].Summary.Should().EndWith("1 calendar");
+        engine.Push(States.With([States.Google()]));
+        model.Accounts.ConnectedAccounts.Should().ContainSingle().Which.Name.Should().Be("you@example.com");
 
-        engine.Push(States.With([States.Google(calendars: 0)]));
-        model.Accounts.Accounts[0].Summary.Should().Contain("looking for calendars");
+        engine.Push(States.With([States.Google(status: "authExpired")]));
+        model.Accounts.ConnectedAccounts.Should().ContainSingle().Which.StatusText.Should().Be("Sign in again");
     }
 
     [Fact]
@@ -332,7 +335,8 @@ public class WelcomeViewModelTests
         await model.ConnectAsync("google");
         engine.Push(States.With([States.Google(status: "authExpired")]));
 
-        model.Accounts.Accounts[0].Problem.Should().Contain("Sign in again");
+        model.Accounts.ConnectedAccounts[0].StatusText.Should().Be("Sign in again");
+        model.Accounts.ConnectedAccounts[0].CanSignInAgain.Should().BeTrue();
     }
 
     [Fact]

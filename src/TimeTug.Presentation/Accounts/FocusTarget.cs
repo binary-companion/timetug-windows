@@ -1,4 +1,4 @@
-namespace TimeTug.Presentation.Welcome;
+namespace TimeTug.Presentation.Accounts;
 
 public enum FocusKind
 {

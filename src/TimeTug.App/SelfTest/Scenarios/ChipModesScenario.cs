@@ -1,6 +1,6 @@
 #if SELFTEST
 using Microsoft.UI.Xaml.Automation;
-using TimeTug.App.Chip;
+using TimeTug.App.Theming;
 using TimeTug.Platform.Chip;
 using TimeTug.Presentation.Abstractions;
 using TimeTug.Presentation.Chip;
@@ -60,7 +60,7 @@ internal static class ChipModesScenario
         rig.Store.Save(rig.Store.Load() with { Theme = AppTheme.Light });
         await rig.Tug.WaitFor(() => !window.IsDark);
         run.Check(!window.IsDark, "the Light choice gives the light chip");
-        run.Check(window.Backdrop == (ChipBackdrop.IsSupported ? FlyoutBackdrop.Material : FlyoutBackdrop.Solid), "the chip is acrylic where Windows has it: " + window.Backdrop);
+        run.Check(window.Backdrop == (TintedAcrylicBackdrop.IsSupported ? FlyoutBackdrop.Material : FlyoutBackdrop.Solid), "the chip is acrylic where Windows has it: " + window.Backdrop);
         await rig.Tug.Settle(600);
         await run.ShotAsync(window, "light");
 
@@ -106,6 +106,7 @@ internal static class ChipModesScenario
         run.Check(window?.Plan.Countdown.StartsWith("now · ends ", StringComparison.Ordinal) == true, "it says now and when it ends: " + window?.Plan.Text);
         if (window is not null)
         {
+            await rig.Tug.Settle();
             await run.ShotAsync(window, "running");
         }
 
@@ -117,6 +118,7 @@ internal static class ChipModesScenario
         run.Check(wide is { } w && w.Width <= Math.Round(ChipPlacement.MaxWidthDips * primary.Scale) + 2, "a long title does not make the chip wider than 320 DIP: " + wide);
         if (window is not null)
         {
+            await rig.Tug.Settle();
             await run.ShotAsync(window, "long-title");
         }
 

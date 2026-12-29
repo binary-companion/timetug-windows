@@ -3,6 +3,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using TimeTug.App.Controls;
+using TimeTug.App.Services;
 using TimeTug.Presentation.Abstractions;
 using TimeTug.Presentation.Settings;
 
@@ -144,19 +145,7 @@ public sealed partial class CalendarsPage : UserControl
     {
         if (!_syncing)
         {
-            await ChangeAsync(() => _model.SetSkipAllDayAsync(SkipSwitch.IsOn));
-        }
-    }
-
-    private static async Task ChangeAsync(Func<Task> change)
-    {
-        try
-        {
-            await change();
-        }
-        catch (Exception ex) when (ex is ObjectDisposedException or InvalidOperationException)
-        {
-            // The window is closing; there is nobody left to tell.
+            await UiHandler.RunAsync(() => _model.SetSkipAllDayAsync(SkipSwitch.IsOn));
         }
     }
 }

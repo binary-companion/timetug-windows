@@ -2,7 +2,11 @@
 using System.Globalization;
 using System.Runtime.InteropServices;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation.Peers;
 using TimeTug.Platform.Capture;
+using TimeTug.Platform.Tug;
+using TimeTug.Presentation.Abstractions;
+using WinRT.Interop;
 
 namespace TimeTug.App.SelfTest;
 
@@ -85,6 +89,41 @@ internal sealed class ScenarioRun
         }
 
         return Check(best is not null, name + ".png is not blank");
+    }
+
+    /// <summary>PrintWindow omits windowed popups. Copy the foreground window's screen area once the popup has finished opening.</summary>
+    public async Task PopupShotAsync(Window window, string label, CancellationToken cancellation)
+    {
+        await SelfTestRunner.WaitForFrameAsync(window, cancellation, 600);
+        var app = window.AppWindow;
+        if (!TugWindowChrome.IsForeground(WindowNative.GetWindowHandle(window)))
+        {
+            Info($"{label}: window is in the background, capturing the window alone");
+            await ShotAsync(window, label);
+            return;
+        }
+
+        var frame = (app.Size.Width - app.ClientSize.Width) / 2;
+        var topInset = app.Size.Height - app.ClientSize.Height - frame;
+        var area = new PixelRect(app.Position.X + frame, app.Position.Y + topInset, app.ClientSize.Width, app.ClientSize.Height);
+        // Cascading menus can extend past the flyout edge. Frame just the menus in that case.
+        var menus = MenuThemeCheck.OpenMenus((FrameworkElement)window.Content)
+            .Select(menu => FrameworkElementAutomationPeer.CreatePeerForElement(menu)?.GetBoundingRectangle())
+            .OfType<Windows.Foundation.Rect>()
+            .Where(rect => rect.Width > 0 && rect.Height > 0)
+            .ToList();
+        if (menus.Count > 1)
+        {
+            var left = (int)Math.Floor(menus.Min(rect => rect.Left));
+            var top = (int)Math.Floor(menus.Min(rect => rect.Top));
+            var right = (int)Math.Ceiling(menus.Max(rect => rect.Right));
+            var bottom = (int)Math.Ceiling(menus.Max(rect => rect.Bottom));
+            // In-process WinUI peers report physical pixels relative to the XAML root.
+            area = new PixelRect(area.X + left, area.Y + top, right - left, bottom - top);
+            Info($"{label}: menu bounds {left},{top} to {right},{bottom}, screen area {area}");
+        }
+
+        await RegionShotAsync(area, label);
     }
 
     /// <summary>

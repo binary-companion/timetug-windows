@@ -38,7 +38,7 @@ internal static class AccountsBrokeredScenario
         }
 
         var box = page.AccountsList;
-        Task<bool> Wait(Func<bool> condition, int milliseconds) => rig.WaitFor(condition, milliseconds);
+        Task<bool> Wait(Func<bool> condition, int milliseconds) => ScenarioWait.UntilAsync(condition, milliseconds, cancellation);
 
         // ---- no pinned row; the + menu -------------------------------------------------------------------------------------------------
         run.Check(box.EmptyLineText.Visibility == Visibility.Visible && box.Rows.Visibility == Visibility.Collapsed, "the box is empty: Windows listing an account adds nothing here");

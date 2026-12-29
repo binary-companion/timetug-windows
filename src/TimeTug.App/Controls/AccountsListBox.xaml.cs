@@ -6,9 +6,10 @@ using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
+using TimeTug.App.Services;
 using TimeTug.App.Settings;
 using TimeTug.App.Theming;
-using TimeTug.Presentation.Welcome;
+using TimeTug.Presentation.Accounts;
 using Windows.System;
 
 namespace TimeTug.App.Controls;
@@ -338,7 +339,7 @@ public sealed partial class AccountsListBox : UserControl
     {
         if (_wired is { } model && ((FrameworkElement)sender).Tag is string id)
         {
-            await RunAsync(() => model.ReauthorizeAsync(id));
+            await UiHandler.RunAsync(() => model.ReauthorizeAsync(id));
         }
     }
 
@@ -346,7 +347,7 @@ public sealed partial class AccountsListBox : UserControl
     {
         if (_wired is { } model)
         {
-            await RunAsync(model.CancelAsync);
+            await UiHandler.RunAsync(model.CancelAsync);
         }
     }
 
@@ -354,7 +355,7 @@ public sealed partial class AccountsListBox : UserControl
     {
         if (_wired is { } model)
         {
-            await RunAsync(() => model.BrowserFallbackCommand.ExecuteAsync(null));
+            await UiHandler.RunAsync(() => model.BrowserFallbackCommand.ExecuteAsync(null));
         }
     }
 
@@ -439,7 +440,7 @@ public sealed partial class AccountsListBox : UserControl
             {
                 _removedId = removing?.ConnectionId;
                 _removedName = removing?.Name;
-                await RunAsync(model.ConfirmRemoveAsync);
+                await UiHandler.RunAsync(model.ConfirmRemoveAsync);
             }
             else
             {
@@ -451,18 +452,6 @@ public sealed partial class AccountsListBox : UserControl
             _dialog = null;
             _asking = false;
             Sync();
-        }
-    }
-
-    private static async Task RunAsync(Func<Task> work)
-    {
-        try
-        {
-            await work();
-        }
-        catch (Exception ex) when (ex is ObjectDisposedException or InvalidOperationException)
-        {
-            // The window is closing; there is nobody left to tell.
         }
     }
 

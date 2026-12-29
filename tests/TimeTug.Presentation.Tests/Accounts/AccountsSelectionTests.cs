@@ -3,7 +3,6 @@ using System.ComponentModel;
 using TimeTug.Presentation.Accounts;
 using TimeTug.Presentation.Engine;
 using TimeTug.Presentation.Tests.Welcome;
-using TimeTug.Presentation.Welcome;
 using static TimeTug.Presentation.Tests.Accounts.ListRig;
 
 namespace TimeTug.Presentation.Tests.Accounts;
@@ -29,7 +28,11 @@ public class AccountsSelectionTests
     private static List<FocusTarget> Focus(AccountsViewModel model)
     {
         var requests = new List<FocusTarget>();
-        model.FocusRequested += (_, target) => requests.Add(target);
+        model.FocusRequested += (sender, target) =>
+        {
+            sender.Should().BeSameAs(model);
+            requests.Add(target);
+        };
         return requests;
     }
 
