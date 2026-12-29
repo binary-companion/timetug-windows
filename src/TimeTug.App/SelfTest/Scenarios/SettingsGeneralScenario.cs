@@ -280,20 +280,8 @@ internal static class SettingsGeneralScenario
             return false;
         }
 
-        async Task<bool> WaitHeldAsync(HotkeyBinding chord, bool held)
-        {
-            for (var i = 0; i < 40; i++)
-            {
-                if (await HeldAsync(chord) == held)
-                {
-                    return true;
-                }
-
-                await Task.Delay(100);
-            }
-
-            return false;
-        }
+        Task<bool> WaitHeldAsync(HotkeyBinding chord, bool held) =>
+            ScenarioWait.UntilAsync(async () => await HeldAsync(chord) == held, 4000, CancellationToken.None);
 
         async Task<bool> StartRecordingAsync(GeneralPage on, SettingsWindow inWindow)
         {

@@ -65,10 +65,6 @@
   <data name="ProviderUnavailable" xml:space="preserve"><value>{0} sign-in isn’t set up in this build.</value></data>
   <data name="ProviderOpensBrowser" xml:space="preserve"><value>Opens your browser to sign in</value></data>
   <data name="ConnectProviderAutomation" xml:space="preserve"><value>Connect {0}</value></data>
-  <data name="CalendarsNone" xml:space="preserve"><value>looking for calendars…</value></data>
-  <data name="CalendarsOne" xml:space="preserve"><value>1 calendar</value></data>
-  <data name="CalendarsMany" xml:space="preserve"><value>{0} calendars</value></data>
-  <data name="AccountSummary" xml:space="preserve"><value>{0} · {1} · {2}</value></data>
   <data name="Status_authExpired" xml:space="preserve"><value>Sign in again</value></data>
   <data name="Status_needsPermission" xml:space="preserve"><value>Calendar access is off</value></data>
   <data name="Status_failing" xml:space="preserve"><value>Can’t reach this calendar right now</value></data>

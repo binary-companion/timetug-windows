@@ -1,8 +1,7 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using System.Windows.Input;
-using TimeTug.Presentation.Accounts;
 
-namespace TimeTug.Presentation.Welcome;
+namespace TimeTug.Presentation.Accounts;
 
 /// <summary>One entry of the "+" menu: a kind of account that can be added (or, disabled, why it cannot). Its state is set by <see cref="AccountsViewModel"/>.</summary>
 public sealed class ProviderItem : ObservableObject

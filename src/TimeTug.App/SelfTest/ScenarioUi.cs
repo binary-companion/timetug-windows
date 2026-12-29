@@ -16,7 +16,16 @@ internal static class ScenarioUi
     public static List<string> Unnamed(Window window)
     {
         var found = new List<string>();
-        Walk((FrameworkElement)window.Content, found);
+        var root = (FrameworkElement)window.Content;
+        Walk(root, found);
+        foreach (var popup in VisualTreeHelper.GetOpenPopupsForXamlRoot(root.XamlRoot))
+        {
+            if (popup.Child is not null)
+            {
+                Walk(popup.Child, found);
+            }
+        }
+
         return found;
     }
 

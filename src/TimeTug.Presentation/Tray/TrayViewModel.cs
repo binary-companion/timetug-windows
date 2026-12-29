@@ -2,6 +2,7 @@ using System.Globalization;
 using TimeTug.Presentation.Abstractions;
 using TimeTug.Presentation.Engine;
 using TimeTug.Presentation.Settings;
+using TimeTug.Presentation.Wording;
 
 namespace TimeTug.Presentation.Tray;
 
@@ -256,14 +257,7 @@ public sealed class TrayViewModel : IDisposable
             return string.Format(_culture, _text.GetString("Tray_Join"), title);
         }
 
-        return string.Format(_culture, _text.GetString("Tray_Next"), title, FormatTime(next.Start));
-    }
-
-    private string FormatTime(DateTimeOffset start)
-    {
-        var local = TimeZoneInfo.ConvertTime(start, _time.LocalTimeZone);
-        // Newer ICU data writes a narrow no-break space before AM/PM; the menu uses an ordinary space.
-        return local.ToString("t", _culture).Replace(' ', ' ').Replace(' ', ' ');
+        return string.Format(_culture, _text.GetString("Tray_Next"), title, MeetingText.Clock(next.Start, _time.LocalTimeZone, _culture));
     }
 
     private static string Shorten(string text, int max) => TextCut.Shorten(text, max);

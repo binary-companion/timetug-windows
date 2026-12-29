@@ -55,7 +55,7 @@ internal static class SettingsAccountsScenario
 
         var box = page.AccountsList;
         var model = box.Accounts!;
-        Task<bool> Wait(Func<bool> condition, int milliseconds) => tug.WaitFor(condition, milliseconds);
+        Task<bool> Wait(Func<bool> condition, int milliseconds) => ScenarioWait.UntilAsync(condition, milliseconds, cancellation);
 
         // ---- every status in the Mac's words -------------------------------------------------------------------------------------
         var rows = model.ListAccounts;
@@ -77,7 +77,7 @@ internal static class SettingsAccountsScenario
         run.Check(items.Skip(1).All(i => i.IsEnabled), "the others can be chosen");
         run.Check(box.UnavailableNotice.IsOpen && box.UnavailableNotice.Title.Contains("missing configuration", StringComparison.Ordinal), "a notice says some kinds are unavailable in this build");
         run.Check(items.All(i => i.Text != "Apple Calendar"), "there is no Apple Calendar and no \"Soon\" entry");
-        await run.ShotAsync(window, "accounts-menu");
+        await run.PopupShotAsync(window, "accounts-menu", cancellation);
         await AccountsListUi.CloseMenuAsync(Wait, box);
 
         // ---- a deep link to one account ----------------------------------------------------------------------------------------------

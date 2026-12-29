@@ -32,7 +32,7 @@ public class TugRulesViewModelTests
     [Fact]
     public void Before_the_first_state_the_controls_show_the_engines_defaults()
     {
-        var engine = new Welcome.FakeEngineClient();
+        var engine = new FakeEngineClient();
         using var client = new SettingsClient(engine);
         using var model = new TugRulesViewModel(engine, client, new Welcome.ImmediateDispatcher(), new Welcome.ReswLocalizer());
 

@@ -1,5 +1,6 @@
 #if SELFTEST
 using System.Runtime.InteropServices;
+using TimeTug.Platform.Native;
 
 namespace TimeTug.Platform.Capture;
 
@@ -37,7 +38,7 @@ public sealed record TopLevelWindow(nint Handle, string ClassName, string Title,
 /// Self-test only (it does not exist in a Release build): lists this process's top-level windows with their visibility and extended styles, so a
 /// scenario can say exactly which of them the shell would give a taskbar button or an Alt+Tab entry.
 /// </summary>
-public static unsafe partial class WindowAudit
+public static unsafe class WindowAudit
 {
     private const int GwOwner = 4;
     private const int GwlExStyle = -20;
@@ -50,7 +51,7 @@ public static unsafe partial class WindowAudit
         var handle = GCHandle.Alloc(found);
         try
         {
-            _ = EnumWindows(&Collect, GCHandle.ToIntPtr(handle));
+            _ = NativeMethods.EnumWindowsUnmanaged(&Collect, GCHandle.ToIntPtr(handle));
         }
         finally
         {
@@ -63,7 +64,7 @@ public static unsafe partial class WindowAudit
     [UnmanagedCallersOnly(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvStdcall)])]
     private static int Collect(nint window, nint state)
     {
-        _ = GetWindowThreadProcessId(window, out var process);
+        _ = NativeMethods.GetWindowThreadProcessId(window, out var process);
         if (process != Environment.ProcessId)
         {
             return 1;
@@ -72,46 +73,12 @@ public static unsafe partial class WindowAudit
         var list = (List<TopLevelWindow>)GCHandle.FromIntPtr(state).Target!;
         var className = new char[256];
         var title = new char[256];
-        var classLength = Math.Max(0, GetClassNameW(window, className, className.Length));
-        var titleLength = Math.Max(0, GetWindowTextW(window, title, title.Length));
+        var classLength = Math.Max(0, NativeMethods.GetClassName(window, className, className.Length));
+        var titleLength = Math.Max(0, NativeMethods.GetWindowText(window, title, title.Length));
         var cloaked = 0;
-        _ = DwmGetWindowAttribute(window, DwmaCloaked, ref cloaked, sizeof(int));
-        list.Add(new TopLevelWindow(window, new string(className, 0, classLength), new string(title, 0, titleLength), IsWindowVisible(window), cloaked != 0, GetWindowLongPtrW(window, GwlExStyle), GetWindow(window, GwOwner) != 0));
+        _ = NativeMethods.DwmGetWindowAttributeInt(window, DwmaCloaked, ref cloaked, sizeof(int));
+        list.Add(new TopLevelWindow(window, new string(className, 0, classLength), new string(title, 0, titleLength), NativeMethods.IsWindowVisible(window), cloaked != 0, NativeMethods.GetWindowLongPtr(window, GwlExStyle), NativeMethods.GetWindow(window, GwOwner) != 0));
         return 1;
     }
-
-    [LibraryImport("user32.dll")]
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    private static partial bool EnumWindows(delegate* unmanaged[Stdcall]<nint, nint, int> callback, nint state);
-
-    [LibraryImport("user32.dll")]
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-    private static partial uint GetWindowThreadProcessId(nint window, out uint process);
-
-    [LibraryImport("user32.dll", StringMarshalling = StringMarshalling.Utf16)]
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-    private static partial int GetClassNameW(nint window, [Out] char[] text, int capacity);
-
-    [LibraryImport("user32.dll", StringMarshalling = StringMarshalling.Utf16)]
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-    private static partial int GetWindowTextW(nint window, [Out] char[] text, int capacity);
-
-    [LibraryImport("user32.dll")]
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    private static partial bool IsWindowVisible(nint window);
-
-    [LibraryImport("user32.dll", EntryPoint = "GetWindowLongPtrW")]
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-    private static partial nint GetWindowLongPtrW(nint window, int index);
-
-    [LibraryImport("user32.dll")]
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-    private static partial nint GetWindow(nint window, int command);
-
-    [LibraryImport("dwmapi.dll")]
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-    private static partial int DwmGetWindowAttribute(nint window, int attribute, ref int value, int size);
 }
 #endif

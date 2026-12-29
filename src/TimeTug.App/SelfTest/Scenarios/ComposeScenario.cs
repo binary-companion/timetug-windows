@@ -47,20 +47,7 @@ internal static class ComposeScenario
         var run = new ScenarioRun(options);
         FlyoutWindow.IgnoreSystemDeactivation = true;
 
-        async Task<bool> WaitFor(Func<bool> condition, int milliseconds = 8000)
-        {
-            for (var waited = 0; waited < milliseconds; waited += 100)
-            {
-                if (condition())
-                {
-                    return true;
-                }
-
-                await Task.Delay(100, cancellation);
-            }
-
-            return condition();
-        }
+        Task<bool> WaitFor(Func<bool> condition, int milliseconds = 8000) => ScenarioWait.UntilAsync(condition, milliseconds, cancellation);
 
         var queue = DispatcherQueue.GetForCurrentThread();
         var diagnostics = new RecordingDiagnostics();

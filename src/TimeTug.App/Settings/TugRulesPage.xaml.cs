@@ -2,6 +2,7 @@ using System.ComponentModel;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
+using TimeTug.App.Services;
 using TimeTug.Presentation.Abstractions;
 using TimeTug.Presentation.Settings;
 
@@ -133,20 +134,6 @@ public sealed partial class TugRulesPage : UserControl
     private async void OnTest(object sender, RoutedEventArgs e) => await ChangeAsync(_model.TestTugAsync, evenWhileSyncing: true);
 
     /// <summary>Runs a change the person made. A switch or choice set from the view model's own values (<see cref="Sync"/>) is not a change.</summary>
-    private async Task ChangeAsync(Func<Task> change, bool evenWhileSyncing = false)
-    {
-        if (_syncing && !evenWhileSyncing)
-        {
-            return;
-        }
-
-        try
-        {
-            await change();
-        }
-        catch (Exception ex) when (ex is ObjectDisposedException or InvalidOperationException)
-        {
-            // The window is closing; there is nobody left to tell.
-        }
-    }
+    private Task ChangeAsync(Func<Task> change, bool evenWhileSyncing = false) =>
+        _syncing && !evenWhileSyncing ? Task.CompletedTask : UiHandler.RunAsync(change);
 }

@@ -5,9 +5,9 @@ using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using TimeTug.App.Controls;
 using TimeTug.Presentation.Abstractions;
+using TimeTug.Presentation.Accounts;
 using TimeTug.Presentation.Diagnostics;
 using TimeTug.Presentation.Settings;
-using TimeTug.Presentation.Welcome;
 
 namespace TimeTug.App.Settings;
 

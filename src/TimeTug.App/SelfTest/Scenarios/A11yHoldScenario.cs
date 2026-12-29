@@ -235,12 +235,7 @@ internal static class A11yHoldScenario
         timeout.CancelAfter(WaitForScanner);
         try
         {
-            while (!File.Exists(done))
-            {
-                await Task.Delay(250, timeout.Token);
-            }
-
-            return true;
+            return await ScenarioWait.UntilAsync(() => File.Exists(done), (int)WaitForScanner.TotalMilliseconds, timeout.Token);
         }
         catch (OperationCanceledException) when (!cancellation.IsCancellationRequested)
         {

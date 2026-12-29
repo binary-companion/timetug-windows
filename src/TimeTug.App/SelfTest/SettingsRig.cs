@@ -8,11 +8,11 @@ using TimeTug.Platform.Inference;
 using TimeTug.Platform.OsState;
 using TimeTug.Platform.Settings;
 using TimeTug.Presentation.Abstractions;
+using TimeTug.Presentation.Accounts;
 using TimeTug.Presentation.Diagnostics;
 using TimeTug.Presentation.Engine;
 using TimeTug.Presentation.Inference;
 using TimeTug.Presentation.Settings;
-using TimeTug.Presentation.Welcome;
 
 namespace TimeTug.App.SelfTest;
 

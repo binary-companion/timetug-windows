@@ -90,20 +90,7 @@ internal static class UpgradeProbe
             }
         }
 
-        async Task<bool> WaitFor(Func<bool> condition, int milliseconds = 15000)
-        {
-            for (var waited = 0; waited < milliseconds; waited += 100)
-            {
-                if (condition())
-                {
-                    return true;
-                }
-
-                await Task.Delay(100, cancellation);
-            }
-
-            return condition();
-        }
+        Task<bool> WaitFor(Func<bool> condition, int milliseconds = 15000) => ScenarioWait.UntilAsync(condition, milliseconds, cancellation);
 
         run.Check(await WaitFor(() => Latest() is { Accounts.Count: > 0 }), "the engine published its accounts from the data folder");
         run.Check(await WaitFor(() => Latest() is { AvailableKinds.Count: > 0 }), "the engine lists the account kinds");

@@ -121,6 +121,7 @@ internal static class SettingsCalendarsScenario
         run.Check(await rig.WaitFor(() => page.Disclosure is { IsExpanded: true }), "a search result for a calendar in it opens the list");
         // The tint lasts 1.5 s from the request: look for it at once, then take the picture while it is still there.
         run.Check(await rig.WaitFor(() => SettingsHighlight.Hosts(page).Select(SettingsHighlight.OverlayOf).Any(o => o is { Opacity: > 0 }), 1500), "and that calendar is tinted");
+        await rig.Settle(600);   // Let the expander and scroll finish while the tint is still visible.
         await run.ShotAsync(window, "calendars-system");
 
         // ---- options ---------------------------------------------------------------------------------------------------------------------

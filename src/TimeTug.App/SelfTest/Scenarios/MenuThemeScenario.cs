@@ -233,20 +233,7 @@ internal static class MenuThemeScenario
         await run.RegionShotAsync(new PixelRect(p.X, p.Y, s.Width, s.Height), label, required: false);
     }
 
-    private static async Task<bool> WaitFor(Func<bool> condition, int milliseconds)
-    {
-        var until = Environment.TickCount64 + milliseconds;
-        while (Environment.TickCount64 < until)
-        {
-            if (condition())
-            {
-                return true;
-            }
-
-            await Task.Delay(100);
-        }
-
-        return condition();
-    }
+    private static Task<bool> WaitFor(Func<bool> condition, int milliseconds) =>
+        ScenarioWait.UntilAsync(condition, milliseconds, CancellationToken.None);
 }
 #endif

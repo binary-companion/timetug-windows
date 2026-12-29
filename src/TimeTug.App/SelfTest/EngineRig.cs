@@ -141,22 +141,8 @@ internal sealed class EngineRig : IAsyncDisposable
 
     public bool Check(bool condition, string name) => Run.Check(condition, name);
 
-    public async Task<bool> WaitFor(Func<bool> condition, int milliseconds = 10000)
-    {
-        // Wall-clock bound (not a count of polls), so a stalled UI thread on a slow runner lengthens the wait instead of ending it early.
-        var clock = System.Diagnostics.Stopwatch.StartNew();
-        while (clock.ElapsedMilliseconds < milliseconds)
-        {
-            if (condition())
-            {
-                return true;
-            }
-
-            await Task.Delay(50, _cancellation);
-        }
-
-        return condition();
-    }
+    public Task<bool> WaitFor(Func<bool> condition, int milliseconds = 10000) =>
+        ScenarioWait.UntilAsync(condition, milliseconds, _cancellation);
 
     /// <summary>
     /// Opens the Settings window on a pane and sizes it to most of the primary display's work area (the rig's monitors carry no scale, so the

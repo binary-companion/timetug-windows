@@ -61,20 +61,7 @@ internal static class StartupScenario
         var run = new ScenarioRun(options);
         void Check(bool condition, string description) => run.Check(condition, description);
 
-        async Task<bool> WaitFor(Func<bool> condition, int milliseconds = 10000)
-        {
-            for (var waited = 0; waited < milliseconds; waited += 100)
-            {
-                if (condition())
-                {
-                    return true;
-                }
-
-                await Task.Delay(100, cancellation);
-            }
-
-            return condition();
-        }
+        Task<bool> WaitFor(Func<bool> condition, int milliseconds = 10000) => ScenarioWait.UntilAsync(condition, milliseconds, cancellation);
 
         var dataDirectory = Path.Combine(options.OutputFolder, "engine-data");
         if (Directory.Exists(dataDirectory))

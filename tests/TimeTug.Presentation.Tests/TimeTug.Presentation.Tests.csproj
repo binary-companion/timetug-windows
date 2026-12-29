@@ -24,5 +24,6 @@
   <ItemGroup>
     <Using Include="Xunit" />
     <Using Include="FluentAssertions" />
+    <Using Include="TimeTug.Presentation.Tests.Support" />
   </ItemGroup>
 </Project>

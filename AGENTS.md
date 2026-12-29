@@ -13,18 +13,14 @@ TimeTug for Windows: a packaged WinUI 3 app (.NET 10, Windows App SDK, MSIX) tha
 
 ## Layout
 
-```
-src/TimeTug.Presentation/   plain net10.0: view models, the tug state machine, every interface to OS state
-src/TimeTug.Platform/       net10.0-windows: engine host services and the OS-state implementations
-src/TimeTug.App/            WinUI 3 packaged app: views, tray, window management, selftest
-tests/                      TimeTug.Presentation.Tests, TimeTug.Platform.Tests, TimeTug.Architecture.Tests
-docs/parity.md             every Mac capability and its Windows status (the release gate for phase 9)
-docs/development.md        how to build and test, including on the Windows 11 ARM VM
-docs/manual-tests/         the owner's manual checklist (windows-checklist.md; every human check, with the CI artifact to use)
-scripts/                    verify.ps1 and friends; logic lives in scripts, not workflow YAML
-scripts/vm/                 drive the Windows 11 ARM VM from the Mac (vm-up, vm-run, vm-sync, vm-selftest, vm-screenshot, vm-suspend) and vm-install.ps1, which ships in the dev MSIX artifact; the owner-PC and remote-verification scripts (owner-upgrade-check, run-in-user-session, start-cycles, session-check, power-settings, ssh-ps; `docs/manual-tests/x64-remote-verification.md`)
-artwork/                    brand artwork, all rights reserved (artwork/LICENSE.md)
-```
+See [Architecture](docs/architecture.md) for the layer map, dependency rules, feature ownership and test strategy.
+
+- `docs/parity.md` — every Mac capability and its Windows status (the release gate for phase 9)
+- `docs/development.md` — how to build and test, including on the Windows 11 ARM VM
+- [Manual checklist](docs/manual-tests/windows-checklist.md) — each owner check and its CI artifact
+- `scripts/` — verification and CI logic, including `verify.ps1`
+- `scripts/vm/` — Windows 11 ARM VM tools for the Mac, the development MSIX installer and [owner-PC verification tools](docs/manual-tests/x64-remote-verification.md)
+- `artwork/` — brand artwork, all rights reserved ([licence](artwork/LICENSE.md))
 
 ## Rules
 

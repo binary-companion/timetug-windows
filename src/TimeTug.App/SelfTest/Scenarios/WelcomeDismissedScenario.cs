@@ -2,6 +2,7 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Media;
 using TimeTug.App.Settings;
+using TimeTug.Presentation.Accounts;
 using TimeTug.Presentation.Settings;
 using TimeTug.Presentation.Welcome;
 
@@ -77,7 +78,7 @@ internal static class WelcomeDismissedScenario
         }
 
         var box = page.AccountsList;
-        Task<bool> Wait(Func<bool> condition, int milliseconds) => rig.WaitFor(condition, milliseconds);
+        Task<bool> Wait(Func<bool> condition, int milliseconds) => ScenarioWait.UntilAsync(condition, milliseconds, cancellation);
         run.Check(await Wait(() => box.Accounts!.ListAccounts.Count == 1, 5000), "the Windows account is an ordinary row");
         var id = box.Accounts!.ListAccounts[0].ConnectionId;
         run.Check(AccountsListUi.Select(box, id) && await Wait(() => box.RemoveMinus.IsEnabled, 3000), "the row is selected and - is enabled");

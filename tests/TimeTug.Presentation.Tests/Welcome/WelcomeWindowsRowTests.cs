@@ -18,13 +18,13 @@ public class WelcomeWindowsRowTests
 {
     private const string Ready = "Windows will ask you to allow TimeTug when you continue.";
 
-    private sealed record Rig(FakeEngineClient Engine, WelcomeViewModel Model, AccountsBrokeredTests.FakeIntent Intent, FakeListing Source, FakeDismissals Dismissals);
+    private sealed record Rig(FakeEngineClient Engine, WelcomeViewModel Model, FakeIntent Intent, FakeListing Source, FakeDismissals Dismissals);
 
     private static Rig Create(WindowsAccountListing? listing = null, bool gated = false, bool dismissed = false, bool withDismissals = true)
     {
         var engine = new FakeEngineClient();
         var model = new WelcomeViewModel(engine, new ImmediateDispatcher(), new ReswLocalizer(), new FakeTimeProvider(States.Noon));
-        var intent = new AccountsBrokeredTests.FakeIntent(engine.Sent);
+        var intent = new FakeIntent(engine.Sent);
         model.Accounts.BrokerIntents = intent;
         var dismissals = new FakeDismissals(dismissed);
         if (withDismissals)

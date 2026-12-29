@@ -1,6 +1,4 @@
-using TimeTug.Presentation.Accounts;
-
-namespace TimeTug.Presentation.Welcome;
+namespace TimeTug.Presentation.Accounts;
 
 /// <summary>
 /// A connected account as the Settings pane shows it (the Mac's row): the provider, the name, the status in words, whether it needs the person

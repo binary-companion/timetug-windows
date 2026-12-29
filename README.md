@@ -6,6 +6,7 @@ Status: under construction (phase 5 of the Windows program). `docs/parity.md` tr
 
 - Requires Windows 11 22H2 (build 22621) or later, x64 or ARM64.
 - Build and test: see `docs/development.md`.
+- See [Architecture](docs/architecture.md) for layers, dependency rules, feature ownership and test strategy.
 - Contributing and agent rules: `AGENTS.md`.
 
 ## License

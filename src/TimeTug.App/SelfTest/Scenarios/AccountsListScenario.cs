@@ -56,7 +56,7 @@ internal static class AccountsListScenario
         var box = page.AccountsList;
         var model = box.Accounts!;
         var xamlRoot = window.RootElement.XamlRoot;
-        Task<bool> Wait(Func<bool> condition, int milliseconds) => tug.WaitFor(condition, milliseconds);
+        Task<bool> Wait(Func<bool> condition, int milliseconds) => ScenarioWait.UntilAsync(condition, milliseconds, cancellation);
         bool FocusIsOn(UIElement? element) => element is not null && ReferenceEquals(FocusManager.GetFocusedElement(xamlRoot), element);
 
         // ---- the list ------------------------------------------------------------------------------------------------------------------------
@@ -97,7 +97,7 @@ internal static class AccountsListScenario
         var items = await AccountsListUi.OpenMenuAsync(Wait, box);
         run.Check(items.Select(i => i.Text).SequenceEqual(["Microsoft", "Google", "iCloud", "Other (CalDAV)"]), "the + menu lists Microsoft, Google, iCloud, then Other (CalDAV) last: " + string.Join(", ", items.Select(i => i.Text)));
         run.Check(items.All(i => i.IsEnabled && AutomationProperties.GetName(i).StartsWith("Connect ", StringComparison.Ordinal)), "each entry is enabled and named");
-        await run.ShotAsync(window, "menu");
+        await run.PopupShotAsync(window, "menu", cancellation);
         await AccountsListUi.CloseMenuAsync(Wait, box);
 
         // ---- Delete asks; Cancel is the default; the engine's state takes the row away ---------------------------------------------------------------
@@ -156,6 +156,7 @@ internal static class AccountsListScenario
         run.Check(await Wait(() => box.WaitingPanel.Visibility == Visibility.Visible && box.WaitingLabel.Text == "Waiting for your browser…", 4000), "the waiting row shows: " + box.WaitingLabel.Text);
         run.Check(!box.AddPlus.IsEnabled && !box.RemoveMinus.IsEnabled, "+ and - are disabled");
         run.Check(await Wait(() => box.RowSignInAgain("a3") is { IsEnabled: false }, 4000), "and so is the row's Sign in again");
+        await tug.Settle();
         await run.ShotAsync(window, "busy");
         run.Check(ScenarioUi.Invoke(window, "Cancel signing in"), "Cancel is pressed");
         tug.Engine.Push(State(now, three));
@@ -182,6 +183,7 @@ internal static class AccountsListScenario
         tug.Engine.Push(State(now, new AccountInfo("m1", "microsoft", WindowsEmail, "ok", 2)));
         run.Check(await Wait(() => model.ListAccounts.Count == 1 && model.ListAccounts[0].ConnectionId == "m1" && !model.WindowsAccountOffered, 4000), "the browser account is an ordinary row and the same mailbox is not offered again");
         run.Check(await Wait(() => AccountsListUi.RowLogo(box, "m1") is { Name: "Microsoft logo", Drawn: true }, 4000), "with the Microsoft logo: " + AccountsListUi.RowLogo(box, "m1"));
+        await tug.Settle();
         await run.ShotAsync(window, "browser-microsoft");
 
         // ---- the Windows account connected: an ordinary Microsoft row, with Sign in again in the row -----------------------------------------------------

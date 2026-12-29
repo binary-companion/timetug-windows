@@ -100,7 +100,6 @@ internal static class FlyoutMergeScenario
         // ---- Not the same meeting ---------------------------------------------------------------------------------------------------
         var wasForeground = TimeTug.Platform.Tug.TugWindowChrome.IsForeground(window.Handle);
         run.Check(await OpenMenuAsync(rig, window, "Budget sync"), "the merge menu opens from its button");
-        await rig.Settle(500);
         run.Info($"the flyout was the foreground window before the menu: {wasForeground}, after: {TimeTug.Platform.Tug.TugWindowChrome.IsForeground(window.Handle)}; activation log: {string.Join(" / ", window.ActivationLog.TakeLast(4))}");
         MenuThemeCheck.Follows(run, window.RootElement, "the merge menu");
         var menu = Card(window, "Budget sync")!.Menu!;
@@ -110,11 +109,10 @@ internal static class FlyoutMergeScenario
         run.Check(separate.Items.Count == 2 && separate.Items.OfType<MenuFlyoutItem>().All(i => i.Text.StartsWith("Me · ", StringComparison.Ordinal) || i.Text.StartsWith("Team Sync · ", StringComparison.Ordinal)), "its submenu lists the members by calendar and time: " + string.Join(" | ", separate.Items.OfType<MenuFlyoutItem>().Select(i => i.Text)));
         run.Check(await rig.WaitFor(() => window.MenuOpen), "the window knows a menu is open (so a clock tick does not redraw the card)");
         Expand(separate);
-        await rig.Settle(900);
-        await run.ShotAsync(window, "menu-not-the-same-meeting");
+        await run.PopupShotAsync(window, "menu-not-the-same-meeting", cancellation);
         if (run.Options.HoldSeconds > 0)
         {
-            // With --hold the open menu stays up for a real screen capture (the window capture above does not include popups).
+            // With --hold the open menu stays up for a full desktop capture.
             await File.WriteAllTextAsync(Path.Combine(run.Folder, "holding.txt"), "holding", cancellation);
             await Task.Delay(TimeSpan.FromSeconds(run.Options.HoldSeconds), cancellation);
         }
@@ -139,8 +137,7 @@ internal static class FlyoutMergeScenario
         if (mergeWith is not null)
         {
             Expand(mergeWith);
-            await rig.Settle(900);
-            await run.ShotAsync(window, "menu-merge-with");
+            await run.PopupShotAsync(window, "menu-merge-with", cancellation);
             var other = mine.Candidates[0];
             run.Check(mergeWith.Items.OfType<MenuFlyoutItem>().First().Text.StartsWith("“Budget sync” (", StringComparison.Ordinal), "the item reads as on the Mac: " + mergeWith.Items.OfType<MenuFlyoutItem>().First().Text);
             run.Check(Press(mergeWith.Items.OfType<MenuFlyoutItem>().First()), "the candidate is picked");
@@ -173,8 +170,7 @@ internal static class FlyoutMergeScenario
         var offsiteMenu = Card(window, "Offsite prep")!.Menu!;
         run.Check(offsiteMenu.Items.Count == 1 && offsiteMenu.Items[0] is MenuFlyoutSubItem { Text: "Merge with…", Items.Count: 1 }, "it has only Merge with… (it is not a merge)");
         Expand((MenuFlyoutSubItem)offsiteMenu.Items[0]);
-        await rig.Settle(900);
-        await run.ShotAsync(window, "menu-pair");
+        await run.PopupShotAsync(window, "menu-pair", cancellation);
         Card(window, "Offsite prep")!.Menu!.Hide();
         run.Check(await rig.WaitFor(() => !window.MenuOpen) && host.IsOpen, "closing the menu leaves the flyout open");
 
@@ -230,7 +226,9 @@ internal static class FlyoutMergeScenario
             return false;
         }
 
-        return await rig.WaitFor(() => card.Menu is { IsOpen: true });
+        // IsOpen precedes layout. Expanding then anchors the submenu at the window origin.
+        return await rig.WaitFor(() => card.Menu is { IsOpen: true, Items.Count: > 0 } menu
+            && menu.Items[0] is { IsLoaded: true, ActualWidth: > 0, ActualHeight: > 0 });
     }
 
     private static void Expand(MenuFlyoutSubItem item)

@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.ComponentModel;
 using Microsoft.Extensions.Time.Testing;
 using TimeTug.Presentation.Accounts;
@@ -12,13 +13,13 @@ namespace TimeTug.Presentation.Tests.Welcome;
 /// <summary>The first-run window: an intro step, the accounts list, and the Continue rule that adds the Windows account (Q1, Q4, Q5; D10, D16, D17; spec A1.2).</summary>
 public class WelcomeListFlowTests
 {
-    private sealed record Rig(FakeEngineClient Engine, WelcomeViewModel Model, AccountsBrokeredTests.FakeIntent Intent, FakeListing Source, FakeDismissals Dismissals);
+    private sealed record Rig(FakeEngineClient Engine, WelcomeViewModel Model, FakeIntent Intent, FakeListing Source, FakeDismissals Dismissals);
 
     private static Rig Create(WindowsAccountListing? listing = null, bool gated = false, AppState? first = null, bool dismissed = false)
     {
         var engine = new FakeEngineClient();
         var model = new WelcomeViewModel(engine, new ImmediateDispatcher(), new ReswLocalizer(), new FakeTimeProvider(States.Noon));
-        var intent = new AccountsBrokeredTests.FakeIntent(engine.Sent);
+        var intent = new FakeIntent(engine.Sent);
         model.Accounts.BrokerIntents = intent;
         var dismissals = new FakeDismissals(dismissed);
         model.Accounts.Dismissals = dismissals;
@@ -86,14 +87,22 @@ public class WelcomeListFlowTests
             rig.Engine.Push(With(Idle, Account("g", "google", "you@example.com")));
         }
 
-        var changed = new List<string?>();
-        ((INotifyPropertyChanged)rig.Model).PropertyChanged += (_, e) => changed.Add(e.PropertyName);
+        var changed = new ConcurrentQueue<string?>();
+        var enabled = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        ((INotifyPropertyChanged)rig.Model).PropertyChanged += (_, e) =>
+        {
+            changed.Enqueue(e.PropertyName);
+            if (e.PropertyName == nameof(WelcomeViewModel.CanContinue) && rig.Model.CanContinue)
+            {
+                enabled.TrySetResult();
+            }
+        };
 
         rig.Model.CanContinue.Should().BeFalse("Continue never goes on before the Windows offer is known");
         rig.Model.ContinueCommand.CanExecute(null).Should().BeFalse();
 
         rig.Source.Gate!.SetResult(Named);
-        await Eventually(() => rig.Model.CanContinue);
+        await enabled.Task.WaitAsync(TimeSpan.FromSeconds(2));
 
         rig.Model.CanContinue.Should().BeTrue();
         rig.Model.ContinueCommand.CanExecute(null).Should().BeTrue();
@@ -118,7 +127,9 @@ public class WelcomeListFlowTests
         rig.Engine.Push(With(Idle, Account("p", "microsoft-brokered", "me@example.com")));
 
         rig.Model.Step.Should().Be(WelcomeStep.Connected);
-        rig.Model.Accounts.Accounts.Should().ContainSingle().Which.Summary.Should().Be("Microsoft · me@example.com · 2 calendars");
+        var connected = rig.Model.Accounts.ConnectedAccounts.Should().ContainSingle().Subject;
+        connected.KindName.Should().Be("Microsoft");
+        connected.Name.Should().Be("me@example.com");
         rig.Model.Accounts.ListAccounts.Should().ContainSingle().Which.AutomationName.Should().Be("Microsoft, me@example.com, Connected");
     }
 

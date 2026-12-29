@@ -10,30 +10,22 @@ namespace TimeTug.Presentation.Settings;
 /// model and connection test) and forgetting what was learned. Windows has no on-device model, so without a chosen service the rules
 /// decide alone. A key goes in through <see cref="SaveKeyAsync"/> and is never held or shown here.
 /// </summary>
-public sealed class AiViewModel : ObservableObject, IDisposable
+public sealed class AiViewModel : EngineSettingsPaneViewModel
 {
-    private readonly ISettingsClient _settings;
-    private readonly IUiDispatcher _ui;
     private readonly ILocalizer _text;
     private readonly RemoteInferenceController _remote;
-    private readonly IDisposable _subscription;
     private EngineSettingsView _view = EngineSettingsView.Defaults;
     private InferenceAvailability _inference = InferenceAvailability.Disabled;
     private string? _inferenceReason;
-    private bool _disposed;
 
     public AiViewModel(IEngineClient engine, ISettingsClient settings, IUiDispatcher ui, ILocalizer text, RemoteInferenceController remote)
+        : base(settings, ui, text)
     {
         ArgumentNullException.ThrowIfNull(engine);
-        ArgumentNullException.ThrowIfNull(settings);
-        ArgumentNullException.ThrowIfNull(ui);
-        ArgumentNullException.ThrowIfNull(text);
         ArgumentNullException.ThrowIfNull(remote);
-        _settings = settings;
-        _ui = ui;
         _text = text;
         _remote = remote;
-        _subscription = engine.State.Subscribe(new ActionObserver<AppState>(state => OnUi(() => Apply(state))));
+        Listen(engine);
         _ = RefreshKeyAsync();
     }
 
@@ -133,21 +125,6 @@ public sealed class AiViewModel : ObservableObject, IDisposable
         }
     }
 
-    /// <summary>The last thing that went wrong, or what a connection test found.</summary>
-    public string? Message
-    {
-        get;
-        private set
-        {
-            if (SetProperty(ref field, value))
-            {
-                OnPropertyChanged(nameof(HasMessage));
-            }
-        }
-    }
-
-    public bool HasMessage => Message is not null;
-
     /// <summary>True while the confirmation question is open.</summary>
     public bool ConfirmForget
     {
@@ -157,10 +134,10 @@ public sealed class AiViewModel : ObservableObject, IDisposable
 
     public async Task SetOnAsync(bool value)
     {
-        var result = await _settings.ApplyAsync(p => p with { InferenceEnabled = value }).ConfigureAwait(false);
+        var result = await SettingsClient.ApplyAsync(p => p with { InferenceEnabled = value }).ConfigureAwait(false);
         OnUi(() =>
         {
-            Message = result.IsApplied ? null : _text.GetString("Settings_ChangeNotSaved");
+            Message = result.IsApplied ? null : ChangeNotSaved;
             OnPropertyChanged(nameof(IsOn));
         });
     }
@@ -243,18 +220,7 @@ public sealed class AiViewModel : ObservableObject, IDisposable
         }
 
         ConfirmForget = false;
-        await _settings.ForgetLearnedCorrectionsAsync().ConfigureAwait(false);
-    }
-
-    public void Dispose()
-    {
-        if (_disposed)
-        {
-            return;
-        }
-
-        _disposed = true;
-        _subscription.Dispose();
+        await SettingsClient.ForgetLearnedCorrectionsAsync().ConfigureAwait(false);
     }
 
     private string Named(string key) => _remote.Provider is { } provider ? _text.Format(key, provider.DisplayName) : string.Empty;
@@ -323,13 +289,8 @@ public sealed class AiViewModel : ObservableObject, IDisposable
         }
     }
 
-    private void Apply(AppState state)
+    protected override void Apply(AppState state)
     {
-        if (_disposed)
-        {
-            return;
-        }
-
         var before = (IsOn, _inference, _inferenceReason);
         _view = state.Settings;
         _inference = state.Inference;
@@ -338,26 +299,6 @@ public sealed class AiViewModel : ObservableObject, IDisposable
         {
             OnPropertyChanged(nameof(IsOn));
             OnPropertyChanged(nameof(Hint));
-        }
-    }
-
-    private void OnUi(Action action)
-    {
-        void Run()
-        {
-            if (!_disposed)
-            {
-                action();
-            }
-        }
-
-        if (_ui.HasThreadAccess)
-        {
-            Run();
-        }
-        else
-        {
-            _ui.Post(Run);
         }
     }
 }

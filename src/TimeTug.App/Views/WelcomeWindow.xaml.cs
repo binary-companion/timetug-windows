@@ -52,6 +52,8 @@ public sealed partial class WelcomeWindow : Window
         ViewModel.PropertyChanged += OnViewModelChanged;
         Closed += OnClosed;
         Root.Loaded += OnLoaded;
+        var normalPadding = Root.Padding;
+        Root.SizeChanged += (_, args) => Root.Padding = args.NewSize.Width < 420 ? new Thickness(16) : normalPadding;
         if (viewModel.Taskbar is { } taskbar)
         {
             // The label wraps in a narrow window instead of being cut off.
