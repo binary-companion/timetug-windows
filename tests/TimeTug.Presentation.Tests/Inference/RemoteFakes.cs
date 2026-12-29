@@ -78,7 +78,7 @@ internal sealed class MemoryInferencePreferences : IRemoteInferencePreferences
 
     public bool IsConsented(string providerId) => _consented.Contains(providerId);
 
-    public void SetConsent(string providerId, bool granted)
+    public bool SetConsent(string providerId, bool granted)
     {
         if (granted)
         {
@@ -88,7 +88,12 @@ internal sealed class MemoryInferencePreferences : IRemoteInferencePreferences
         {
             _consented.Remove(providerId);
         }
+
+        return true;
     }
+
+    public RemoteConsentTake TakeConsent(string providerId) =>
+        _consented.Remove(providerId) ? RemoteConsentTake.Granted : RemoteConsentTake.None;
 
     public string? Model(string providerId) => _models.GetValueOrDefault(providerId);
 
@@ -145,7 +150,7 @@ internal sealed class RemoteRig : IDisposable
         Providers.FailOn = failOn;
         Pane = new SettingsPaneRig(EngineSettingsView.Defaults with { InferenceEnabled = inferenceEnabled });
         before?.Invoke(Preferences);
-        Controller = new RemoteInferenceController(Pane.Engine, Providers, Preferences, Keys, Log, Time);
+        Controller = new RemoteInferenceController(Pane.Engine, Providers, Preferences, Keys, Log, Consent, Time);
     }
 
     public SettingsPaneRig Pane { get; }
@@ -157,6 +162,8 @@ internal sealed class RemoteRig : IDisposable
     public MemoryRemoteKeys Keys { get; } = new();
 
     public FakeSendLog Log { get; } = new();
+
+    public RemoteConsentGuard Consent { get; } = new();
 
     public FakeTimeProvider Time { get; } = new();
 

@@ -23,16 +23,28 @@ public interface IRemoteProviderClient
     ValueTask TestProviderAsync(string providerId, string commandId);
 }
 
-/// <summary>What the person chose. No secret is kept here: keys are in <see cref="IRemoteKeyStore"/>.</summary>
+/// <summary>What happened to a remembered consent when it was read at startup.</summary>
+public enum RemoteConsentTake
+{
+    None,
+    Granted,
+    Failed,
+}
+
+/// <summary>
+/// What the person chose. No secret is kept here: keys are in <see cref="IRemoteKeyStore"/>. A remembered consent is consumed
+/// at startup before it is used, and written again only on an orderly shutdown while it is still active.
+/// </summary>
 public interface IRemoteInferencePreferences
 {
     /// <summary>The chosen provider's id, or null for none.</summary>
     string? Choice { get; set; }
 
-    /// <summary>Off until the person turns it on, separately for each provider.</summary>
-    bool IsConsented(string providerId);
+    /// <summary>Reads a remembered grant and clears it. Failed means it was remembered but the clear could not be written.</summary>
+    RemoteConsentTake TakeConsent(string providerId);
 
-    void SetConsent(string providerId, bool granted);
+    /// <summary>Writes a grant or withdrawal and verifies the stored value.</summary>
+    bool SetConsent(string providerId, bool granted);
 
     /// <summary>The model the person typed, or null.</summary>
     string? Model(string providerId);

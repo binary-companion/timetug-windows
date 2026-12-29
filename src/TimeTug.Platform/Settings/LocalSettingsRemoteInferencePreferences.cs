@@ -7,7 +7,8 @@ namespace TimeTug.Platform.Settings;
 /// The person's choice of external AI service, consent per provider and model names, in the app's local settings. No key is kept here.
 /// Never throws: what cannot be read is "not chosen" and "not consented", and what cannot be written is dropped and logged.
 /// </summary>
-public sealed class LocalSettingsRemoteInferencePreferences(IDictionary<string, object> values, IDiagnostics? diagnostics = null) : IRemoteInferencePreferences
+public sealed class LocalSettingsRemoteInferencePreferences(IDictionary<string, object> values, IDiagnostics? diagnostics = null)
+    : IRemoteInferencePreferences
 {
     private const string ChoiceKey = "RemoteInference.Provider";
 
@@ -20,17 +21,31 @@ public sealed class LocalSettingsRemoteInferencePreferences(IDictionary<string, 
         set => Write(ChoiceKey, value);
     }
 
-    public bool IsConsented(string providerId) => Read(ConsentKey(providerId)) is true;
-
-    public void SetConsent(string providerId, bool granted) => Write(ConsentKey(providerId), granted);
-
     public string? Model(string providerId) => Read(ModelKey(providerId)) as string;
 
     public void SetModel(string providerId, string model) => Write(ModelKey(providerId), model);
 
+    public RemoteConsentTake TakeConsent(string providerId)
+    {
+        if (Read(ConsentKey(providerId)) is not true)
+        {
+            return RemoteConsentTake.None;
+        }
+
+        return TryWriteConsent(providerId, false) ? RemoteConsentTake.Granted : RemoteConsentTake.Failed;
+    }
+
+    public bool SetConsent(string providerId, bool granted) => TryWriteConsent(providerId, granted);
+
     private static string ConsentKey(string providerId) => "RemoteInference.Consent." + providerId;
 
     private static string ModelKey(string providerId) => "RemoteInference.Model." + providerId;
+
+    private bool TryWriteConsent(string providerId, bool expected)
+    {
+        var key = ConsentKey(providerId);
+        return TryWrite(key, expected) && Read(key) is bool actual && actual == expected;
+    }
 
     private object? Read(string key)
     {
@@ -45,7 +60,9 @@ public sealed class LocalSettingsRemoteInferencePreferences(IDictionary<string, 
         }
     }
 
-    private void Write(string key, object? value)
+    private void Write(string key, object? value) => _ = TryWrite(key, value);
+
+    private bool TryWrite(string key, object? value)
     {
         try
         {
@@ -57,10 +74,13 @@ public sealed class LocalSettingsRemoteInferencePreferences(IDictionary<string, 
             {
                 values[key] = value;
             }
+
+            return true;
         }
         catch (Exception e) when (e is InvalidOperationException or System.Runtime.InteropServices.COMException or NotSupportedException)
         {
             diagnostics?.Record("warning", "inference", $"a choice could not be stored ({e.GetType().Name})");
+            return false;
         }
     }
 }

@@ -21,6 +21,9 @@ public sealed class RemoteInferenceController : IDisposable
     private readonly IRemoteSendLog _log;
     private readonly TimeProvider _time;
     private readonly IDiagnostics? _diagnostics;
+    private readonly RemoteConsentGuard _consent;
+    private readonly HashSet<string> _staleConsent = new(StringComparer.Ordinal);
+    private readonly object _consentSync = new();
     private readonly SemaphoreSlim _gate = new(1, 1);
     private readonly IDisposable _subscription;
     private (RemoteProvider Provider, string Model)? _registered;
@@ -29,36 +32,64 @@ public sealed class RemoteInferenceController : IDisposable
     private bool _consented;
     private bool _selected;
     private int _tests;
+    private int _disposed;
 
     public RemoteInferenceController(IEngineClient engine, IRemoteProviderClient providers, IRemoteInferencePreferences preferences,
-                                     IRemoteKeyStore keys, IRemoteSendLog log, TimeProvider? time = null, IDiagnostics? diagnostics = null)
+                                     IRemoteKeyStore keys, IRemoteSendLog log, RemoteConsentGuard consent,
+                                     TimeProvider? time = null, IDiagnostics? diagnostics = null)
     {
         ArgumentNullException.ThrowIfNull(engine);
         ArgumentNullException.ThrowIfNull(providers);
         ArgumentNullException.ThrowIfNull(preferences);
         ArgumentNullException.ThrowIfNull(keys);
         ArgumentNullException.ThrowIfNull(log);
+        ArgumentNullException.ThrowIfNull(consent);
         _engine = engine;
         _providers = providers;
         _preferences = preferences;
         _keys = keys;
         _log = log;
+        _consent = consent;
         _time = time ?? TimeProvider.System;
         _diagnostics = diagnostics;
+        foreach (var provider in RemoteProvider.All)
+        {
+            switch (preferences.TakeConsent(provider.Id))
+            {
+                case RemoteConsentTake.Granted:
+                    _consent.Grant(provider.Id);
+                    break;
+                case RemoteConsentTake.Failed:
+                    _staleConsent.Add(provider.Id);
+                    _diagnostics?.Record("warning", "inference", "a remembered consent could not be cleared");
+                    break;
+            }
+        }
+
         _subscription = engine.State.Subscribe(new ActionObserver<AppState>(OnState));
     }
 
     /// <summary>The chosen provider, or null.</summary>
     public RemoteProvider? Provider => RemoteProvider.Find(_preferences.Choice);
 
-    public bool Consented => Provider is { } provider && _preferences.IsConsented(provider.Id);
+    public bool Consented => Provider is { } provider && _consent.IsGranted(provider.Id);
 
     /// <summary>The model the chosen provider is asked for; empty without a provider.</summary>
     public string Model => Provider is { } provider ? ModelOf(provider) : string.Empty;
 
     public Task ChooseAsync(string? providerId)
     {
-        _preferences.Choice = RemoteProvider.Find(providerId)?.Id;
+        var next = RemoteProvider.Find(providerId);
+        var previous = Provider;
+        _preferences.Choice = next?.Id;
+        if (previous is { } old && old.Id != next?.Id)
+        {
+            lock (_consentSync)
+            {
+                _consent.Withdraw(old.Id);
+            }
+        }
+
         return ApplyAsync();
     }
 
@@ -69,7 +100,19 @@ public sealed class RemoteInferenceController : IDisposable
             return Task.CompletedTask;
         }
 
-        _preferences.SetConsent(provider.Id, granted);
+        lock (_consentSync)
+        {
+            if (granted)
+            {
+                _consent.Grant(provider.Id);
+            }
+            else
+            {
+                _consent.Withdraw(provider.Id);
+                _ = _preferences.SetConsent(provider.Id, false);
+            }
+        }
+
         return ApplyAsync();
     }
 
@@ -107,7 +150,7 @@ public sealed class RemoteInferenceController : IDisposable
     /// <summary>Sends made-up events, never calendar data, to the consented provider.</summary>
     public async Task<RemoteTestResult> TestAsync()
     {
-        if (_registered is not var (provider, _) || provider != Provider)
+        if (_registered is not var (provider, _) || provider != Provider || !_consent.IsGranted(provider.Id))
         {
             return RemoteTestResult.NotConsented;
         }
@@ -147,7 +190,39 @@ public sealed class RemoteInferenceController : IDisposable
         return outcome == "succeeded" ? RemoteTestResult.Succeeded : Explain(outcome, _log.LastIssue(provider.Id));
     }
 
-    public void Dispose() => _subscription.Dispose();
+    /// <summary>Writes only the consent that is still active; withdrawal and this final save are serialized.</summary>
+    public void Dispose()
+    {
+        if (Interlocked.Exchange(ref _disposed, 1) == 1)
+        {
+            return;
+        }
+
+        try
+        {
+            lock (_consentSync)
+            {
+                foreach (var provider in RemoteProvider.All)
+                {
+                    if (_consent.IsGranted(provider.Id))
+                    {
+                        if (!_preferences.SetConsent(provider.Id, true))
+                        {
+                            _diagnostics?.Record("warning", "inference", "a consent could not be stored");
+                        }
+                    }
+                    else if (_staleConsent.Contains(provider.Id))
+                    {
+                        _ = _preferences.SetConsent(provider.Id, false);
+                    }
+                }
+            }
+        }
+        finally
+        {
+            _subscription.Dispose();
+        }
+    }
 
     private static RemoteTestResult Explain(string? outcome, RemoteSendIssue? issue) => issue switch
     {
@@ -173,7 +248,7 @@ public sealed class RemoteInferenceController : IDisposable
 
     /// <summary>The provider and model the person wants the engine to have now, or null.</summary>
     private (RemoteProvider Provider, string Model)? Wanted() =>
-        Provider is { } provider && _preferences.IsConsented(provider.Id) ? (provider, ModelOf(provider)) : null;
+        Provider is { } provider && _consent.IsGranted(provider.Id) ? (provider, ModelOf(provider)) : null;
 
     private void OnState(AppState state)
     {
@@ -198,7 +273,7 @@ public sealed class RemoteInferenceController : IDisposable
                 return;
             }
 
-            // What is remembered changes only after the engine took the command, so a command that fails is sent again next time. After
+            // What the engine has changes only after it took the command, so a command that fails is sent again next time. After
             // each wait the person's choice is read again: a later apply is already queued behind this one for whatever it is now.
             var wanted = Wanted();
             if (_registered is var (old, _) && _registered != wanted)

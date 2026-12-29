@@ -66,6 +66,7 @@ internal static class AppComposition
         services.AddSingleton<IMinuteTicker>(sp => new MinuteTicker(sp.GetRequiredService<TimeProvider>()));
 
         // ---- the engine -----------------------------------------------------------------------------------------
+        services.AddSingleton<RemoteConsentGuard>();
         services.AddSingleton(sp => new AccountFormService(queue, sp.GetRequiredService<ILocalizer>(), sp.GetRequiredService<IDiagnostics>()));
         services.AddSingleton<IAccountFormService>(sp => sp.GetRequiredService<AccountFormService>());
         services.AddSingleton(sp => DefaultEngineStartup(sp.GetRequiredService<IDiagnostics>()));
@@ -80,7 +81,7 @@ internal static class AppComposition
             MicrosoftClientId(sp.GetRequiredService<EngineStartup>()), sp.GetRequiredService<IBrokerParentWindow>(), sp.GetRequiredService<IBrokerSignInIntent>(),
             localizer: sp.GetRequiredService<ILocalizer>(), returnNotifier: sp.GetRequiredService<ISignInReturnNotifier>(),
             // The count of requests to an external AI service today survives a restart.
-            usage: Windows.Storage.ApplicationData.Current.LocalSettings.Values));
+            usage: Windows.Storage.ApplicationData.Current.LocalSettings.Values, consent: sp.GetRequiredService<RemoteConsentGuard>()));
         services.AddSingleton<Pkg.IEngine>(sp =>
         {
             var startup = sp.GetRequiredService<EngineStartup>();
@@ -106,7 +107,7 @@ internal static class AppComposition
             var remote = sp.GetRequiredService<IEngineHost>() as IRemoteInferenceServices ?? UnavailableRemoteInference.Instance;
             return new RemoteInferenceController(
                 sp.GetRequiredService<IEngineClient>(), sp.GetRequiredService<IRemoteProviderClient>(), sp.GetRequiredService<IRemoteInferencePreferences>(),
-                remote.RemoteKeys, remote.RemoteSends, sp.GetRequiredService<TimeProvider>(), sp.GetRequiredService<IDiagnostics>());
+                remote.RemoteKeys, remote.RemoteSends, sp.GetRequiredService<RemoteConsentGuard>(), sp.GetRequiredService<TimeProvider>(), sp.GetRequiredService<IDiagnostics>());
         });
 
         // ---- settings: the engine's (patches the engine persists) and the app's own presentation preferences -----------------

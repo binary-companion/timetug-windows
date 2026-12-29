@@ -40,6 +40,10 @@ public class RemoteInferenceTests
             Store = new CredentialLockerStore(Vault, Log);
             Keys = new CredentialRemoteKeys(Store);
             Sender = new RemoteInferenceSender(Store, new RemoteUsageLimiter(Settings, Time, perMinute, perDay), new HttpClient(handler), Time);
+            foreach (var provider in RemoteProvider.All)
+            {
+                Sender.Consent.Grant(provider.Id);
+            }
         }
 
         public Handler Handler { get; }
@@ -270,19 +274,85 @@ public class RemoteInferenceTests
         var values = new Dictionary<string, object>();
         var preferences = new LocalSettingsRemoteInferencePreferences(values);
         preferences.Choice.Should().BeNull();
-        preferences.IsConsented("openai").Should().BeFalse();
         preferences.Model("openai").Should().BeNull();
+        preferences.TakeConsent("openai").Should().Be(RemoteConsentTake.None);
 
         preferences.Choice = "openai";
-        preferences.SetConsent("openai", true);
+        preferences.SetConsent("openai", true).Should().BeTrue();
         preferences.SetModel("openai", "my-model");
 
         var again = new LocalSettingsRemoteInferencePreferences(values);
-        (again.Choice, again.IsConsented("openai"), again.Model("openai"), again.IsConsented("jev")).Should().Be(("openai", true, "my-model", false));
+        (again.Choice, again.Model("openai"), again.TakeConsent("openai"), again.TakeConsent("openai"), again.TakeConsent("jev"))
+            .Should().Be(("openai", "my-model", RemoteConsentTake.Granted, RemoteConsentTake.None, RemoteConsentTake.None));
 
-        again.SetConsent("openai", false);
+        again.SetConsent("openai", true).Should().BeTrue();
+        again.SetConsent("openai", false).Should().BeTrue();
+        again.TakeConsent("openai").Should().Be(RemoteConsentTake.None);
         again.Choice = null;
-        again.IsConsented("openai").Should().BeFalse();
         again.Choice.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task Without_consent_nothing_is_sent_and_no_issue_is_recorded()
+    {
+        var rig = await new Rig(Answering(HttpStatusCode.OK)).WithKey();
+        rig.Sender.Consent.Withdraw("openai");
+
+        var act = async () => await rig.Sender.SendAsync(Request(), default);
+
+        var error = (await act.Should().ThrowAsync<EngineServiceException>()).Which;
+        error.Kind.Should().Be(ServiceErrorKind.Cancelled);
+        rig.Handler.Sent.Should().BeEmpty();
+        rig.Sender.LastIssue("openai").Should().BeNull("consent is checked before the key");
+    }
+
+    [Fact]
+    public async Task Cancelled_work_is_rejected_once_after_reconsent_then_the_same_body_is_allowed()
+    {
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var calls = 0;
+        var handler = new Handler(async (_, token) =>
+        {
+            if (Interlocked.Increment(ref calls) == 1)
+            {
+                started.TrySetResult();
+                await Task.Delay(Timeout.Infinite, token);
+            }
+
+            return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("{\"ok\":true}") };
+        });
+        var rig = await new Rig(handler).WithKey();
+        var first = rig.Sender.SendAsync(Request(), default).AsTask();
+        await started.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        rig.Sender.Consent.Withdraw("openai");
+
+        var cancelled = (await first.Invoking(p => p).Should().ThrowAsync<EngineServiceException>()).Which;
+        cancelled.Kind.Should().Be(ServiceErrorKind.Cancelled);
+        rig.Sender.Consent.Grant("openai");
+
+        var staleRetry = async () => await rig.Sender.SendAsync(Request(), default);
+        var refused = (await staleRetry.Should().ThrowAsync<EngineServiceException>()).Which;
+        refused.Kind.Should().Be(ServiceErrorKind.Cancelled);
+        rig.Handler.Sent.Should().ContainSingle("the stale retry is refused before it reaches the network");
+
+        (await rig.Sender.SendAsync(Request(), default)).Status.Should().Be(200);
+        rig.Handler.Sent.Should().HaveCount(2, "fresh work with the same body is allowed after the stale retry");
+    }
+
+    [Fact]
+    public async Task Work_offered_while_withdrawn_is_rejected_once_after_a_new_grant()
+    {
+        var rig = await new Rig(Answering(HttpStatusCode.OK)).WithKey();
+        rig.Sender.Consent.Withdraw("openai");
+        var whileOff = async () => await rig.Sender.SendAsync(Request(), default);
+        await whileOff.Should().ThrowAsync<EngineServiceException>();
+        rig.Sender.Consent.Grant("openai");
+
+        var staleRetry = async () => await rig.Sender.SendAsync(Request(), default);
+        await staleRetry.Should().ThrowAsync<EngineServiceException>();
+        rig.Handler.Sent.Should().BeEmpty();
+
+        (await rig.Sender.SendAsync(Request(), default)).Status.Should().Be(200);
+        rig.Handler.Sent.Should().ContainSingle();
     }
 }

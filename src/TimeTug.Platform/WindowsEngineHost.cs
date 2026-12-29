@@ -50,7 +50,7 @@ public sealed class WindowsEngineHost : IEngineHost, IRemoteInferenceHost, IRemo
     /// <param name="returnNotifier">Told when a browser sign-in redirect has come back, so the app can bring a window forward.</param>
     public static WindowsEngineHost Create(IUrlLauncher launcher, IAccountFormService forms, IDiagnostics diagnostics,
                                            ILocalizer? localizer = null, ISignInReturnNotifier? returnNotifier = null,
-                                           IDictionary<string, object>? usage = null)
+                                           IDictionary<string, object>? usage = null, RemoteConsentGuard? consent = null)
     {
         var store = new CredentialLockerStore(new WindowsPasswordVault(), diagnostics);
         var loopback = new LoopbackAuthorization(launcher, diagnostics, localizer, returnNotifier);
@@ -58,7 +58,7 @@ public sealed class WindowsEngineHost : IEngineHost, IRemoteInferenceHost, IRemo
         return new WindowsEngineHost(store, HttpClientTransport.CreateDefault(diagnostics), authorization, diagnostics,
                                      new CompositeDisposable(store, loopback),
                                      new RemoteInferenceSender(store, new RemoteUsageLimiter(usage ?? new Dictionary<string, object>(), TimeProvider.System),
-                                                               RemoteInferenceSender.SharedClient, TimeProvider.System));
+                                                               RemoteInferenceSender.SharedClient, TimeProvider.System, consent));
     }
 
     /// <summary>
@@ -69,9 +69,9 @@ public sealed class WindowsEngineHost : IEngineHost, IRemoteInferenceHost, IRemo
     public static IEngineHost Create(IUrlLauncher launcher, IAccountFormService forms, IDiagnostics diagnostics, string? microsoftClientId,
                                      IBrokerParentWindow parent, IBrokerSignInIntent intent, Func<string, IBrokerParentWindow, IBrokerClient?>? brokerFactory = null,
                                      ILocalizer? localizer = null, ISignInReturnNotifier? returnNotifier = null,
-                                     IDictionary<string, object>? usage = null)
+                                     IDictionary<string, object>? usage = null, RemoteConsentGuard? consent = null)
     {
-        var plain = Create(launcher, forms, diagnostics, localizer, returnNotifier, usage);
+        var plain = Create(launcher, forms, diagnostics, localizer, returnNotifier, usage, consent);
         if (string.IsNullOrWhiteSpace(microsoftClientId))
         {
             return plain;
