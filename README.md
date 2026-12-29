@@ -1,6 +1,7 @@
 # TimeTug for Windows
 
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/binary-companion/timetug-windows/badge)](https://scorecard.dev/viewer/?uri=github.com/binary-companion/timetug-windows)
+[![OSPS Baseline](https://github.com/binary-companion/timetug-windows/actions/workflows/osps-baseline.yml/badge.svg?branch=main)](https://github.com/binary-companion/timetug-windows/actions/workflows/osps-baseline.yml)
 
 TimeTug takes over your screen a minute before a meeting starts, so you never hyperfocus through one. This repository is the Windows app: a native Windows 11 application (WinUI 3, .NET 10, MSIX) on the same shared engine as the Mac app, so what and when are identical on both.
 
