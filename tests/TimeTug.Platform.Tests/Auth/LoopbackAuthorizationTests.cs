@@ -12,13 +12,14 @@ public class LoopbackAuthorizationTests
     private sealed class FakeLauncher(Func<string, Task>? onOpen = null, bool result = true) : IUrlLauncher
     {
         public List<string> Opened { get; } = [];
+        public Task Completion { get; private set; } = Task.CompletedTask;
 
         public ValueTask<bool> LaunchAsync(string url)
         {
             Opened.Add(url);
             if (onOpen is not null)
             {
-                _ = onOpen(url);
+                Completion = onOpen(url);
             }
 
             return ValueTask.FromResult(result);
@@ -80,7 +81,7 @@ public class LoopbackAuthorizationTests
 
         redirect.Should().StartWith(session.RedirectURI.TrimEnd('/')).And.Contain("code=abc").And.Contain("state=xyz");
         launcher.Opened.Should().Equal("https://accounts.example.test/auth");
-        await Task.Delay(200);
+        await launcher.Completion;
         WebUtility.HtmlDecode(page).Should().Contain("You're connected").And.Contain("Return to TimeTug.");
         await auth.CloseRedirectAsync(session.SessionID, default);
     }
@@ -186,7 +187,7 @@ public class LoopbackAuthorizationTests
 
         await auth.AuthorizeAsync(session.SessionID, "https://accounts.example.test/auth", default);
 
-        await Task.Delay(200);
+        await launcher.Completion;
         answer.Status.Should().Be(HttpStatusCode.OK);
         answer.Body.Should().Contain("<h1>You&#39;re connected</h1>");
         notifier.Count.Should().Be(1);
@@ -205,7 +206,7 @@ public class LoopbackAuthorizationTests
 
         var redirect = await auth.AuthorizeAsync(session.SessionID, "https://accounts.example.test/auth", default);
 
-        await Task.Delay(200);
+        await launcher.Completion;
         redirect.Should().Contain("error=access_denied");
         answer.Status.Should().Be(HttpStatusCode.OK);
         answer.Body.Should().Contain("Return to TimeTug and try again.").And.NotContain("access_denied");
@@ -270,13 +271,13 @@ public class LoopbackAuthorizationTests
         using var auth = new LoopbackAuthorization(launcher);
         session = await auth.BeginRedirectAsync(default);
         var first = await auth.AuthorizeAsync(session.SessionID, "https://accounts.example.test/auth", default);
-        await Task.Delay(200);
+        await launcher.Completion;
         first.Should().Contain("error=");
         scriptBody.Should().NotContain("<script").And.NotContain("alert").And.Contain("Return to TimeTug and try again.");
         await auth.CloseRedirectAsync(session.SessionID, default);
 
         // 100 KB of query. HTTP.sys may refuse it before the listener sees it (then the wait goes on); if the listener answers, nothing is echoed.
-        using var second = new LoopbackAuthorization(new FakeLauncher(async _ =>
+        var secondLauncher = new FakeLauncher(async _ =>
         {
             var response = await Browser.GetAsync(session!.RedirectURI + "?code=" + new string('A', 100_000) + "<script>");
             bigBody = await response.Content.ReadAsStringAsync();
@@ -284,12 +285,13 @@ public class LoopbackAuthorizationTests
             {
                 await GetAsync(session.RedirectURI + "?code=real");
             }
-        }));
+        });
+        using var second = new LoopbackAuthorization(secondLauncher);
         session = await second.BeginRedirectAsync(default);
 
         var redirect = await second.AuthorizeAsync(session.SessionID, "https://accounts.example.test/auth", default);
 
-        await Task.Delay(200);
+        await secondLauncher.Completion;
         redirect.Should().Contain("code=");
         bigBody.Should().NotContain("<script").And.NotContain("AAAA");
         await second.CloseRedirectAsync(session.SessionID, default);
@@ -366,7 +368,7 @@ public class LoopbackAuthorizationTests
         session = await auth.BeginRedirectAsync(default);
 
         await auth.AuthorizeAsync(session.SessionID, "https://accounts.example.test/auth", default);
-        await Task.Delay(200);
+        await launcher.Completion;
 
         answers.Should().HaveCount(2);
         foreach (var response in answers)
@@ -395,7 +397,7 @@ public class LoopbackAuthorizationTests
             session = await auth.BeginRedirectAsync(default);
 
             await auth.AuthorizeAsync(session.SessionID, "https://accounts.example.test/auth", default);
-            await Task.Delay(200);
+            await launcher.Completion;
 
             answer.Body.Should().Contain("<html lang=\"ar-SA\" dir=\"rtl\"").And.Contain("Connected from the localizer").And.Contain("Go back.");
             await auth.CloseRedirectAsync(session.SessionID, default);
