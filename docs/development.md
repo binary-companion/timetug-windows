@@ -99,15 +99,19 @@ The tray icon with its minute digit is drawn in managed code (`TimeTug.Platform/
 
 Every version is exact in `Directory.Packages.props`. To change one, edit it there and record why in the pull request. To look versions up: `https://api.nuget.org/v3-flatcontainer/<lowercase id>/index.json`.
 
-## Real-API smoke tests for the OS-state services
+## Opt-in Windows smoke tests
 
-`tests/TimeTug.Platform.Tests/OsState/RealApiSmokeTests.cs` checks the real Windows calls behind `SessionState`, `NotificationState`, `MonitorService`, `UiSettings` and the hidden message window. The checks that need a signed-in desktop run only when `TIMETUG_OS_SMOKE=1`. On the VM, run them as the logged-in user:
+Start the Windows VM, sign in and build the Debug Platform tests in the VM checkout. From the Mac, run:
 
+```sh
+scripts/vm/vm-smoke.sh
 ```
-prlctl exec "Windows 11" --current-user powershell -NoProfile -ExecutionPolicy Bypass -Command '$env:TIMETUG_OS_SMOKE="1"; cd C:\src\timetug-windows; dotnet test tests\TimeTug.Platform.Tests -c Debug --no-build --nologo --filter "FullyQualifiedName~RealApiSmoke" --logger "console%3Bverbosity=detailed"'
-```
 
-(`%3B` is an encoded `;`; the logger option cannot carry a literal one through `prlctl`.) `TIMETUG_OS_TIMECHANGE=1` additionally enables a test that waits up to 90 seconds for a real clock change and a real time-zone change (`Set-Date`, `Set-TimeZone` from an elevated `prlctl exec` while it runs) and checks that the bridge reports `clockChanged` and `timeZoneChanged`. Restore the VM's original time zone afterwards.
+The script uses `VM_NAME` and `VM_REPO` and runs the desktop, hotkey, taskbar and Credential Locker tests as the signed-in user. It sets `TIMETUG_OS_SMOKE=1`, `TIMETUG_REAL_VAULT=1` and `TIMETUG_OS_TIMECHANGE=1` for that session only.
+
+When the time-change test starts listening, a temporary SYSTEM process in the VM advances the clock by five minutes and switches time zones, then restores both. It keeps running if the Mac disconnects, and only one run can use it at a time. It saves the original time zone to disk first: if it is killed or the VM reboots mid-change, the VM keeps the changed clock until the next run, which restores the zone and sets the clock from the Mac's time.
+
+A dropped Parallels connection does not fail a run whose tests passed. Every non-zero exit prints an `error:` line with the reason. Leftover temporary files in the VM are removed by a run at least an hour later.
 
 Toasts need package identity, so they are checked by the packaged app: the `toast` self-test scenario registers the toast service, shows a toast and requires Windows to accept it (the buttons themselves are a manual check).
 
