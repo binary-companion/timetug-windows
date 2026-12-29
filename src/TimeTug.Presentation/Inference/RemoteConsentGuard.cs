@@ -1,24 +1,28 @@
-using System.Collections.Concurrent;
-
 namespace TimeTug.Presentation.Inference;
 
 /// <summary>
 /// The active consent for each external AI service in this session. Consent is held in memory: granting or withdrawing it
-/// immediately changes the answer for new work and cancels every request acquired under the previous grant. Work cancelled
-/// by withdrawal stays invalidated, so a later grant cannot revive it.
+/// immediately changes the answer for new work and cancels every request acquired under the previous grant. After a new grant,
+/// one retry of work cancelled by withdrawal is refused; a later request with the same body is new work and is allowed.
 /// </summary>
 public sealed class RemoteConsentGuard
 {
-    private readonly ConcurrentDictionary<string, ProviderState> _providers = new(StringComparer.Ordinal);
+    private readonly object _sync = new();
+    private readonly Dictionary<string, ProviderState> _providers = new(StringComparer.Ordinal);
 
-    public bool IsGranted(string providerId) =>
-        _providers.TryGetValue(providerId, out var state) && IsGranted(state);
+    public bool IsGranted(string providerId)
+    {
+        lock (_sync)
+        {
+            return _providers.TryGetValue(providerId, out var state) && state.Granted;
+        }
+    }
 
     public void Grant(string providerId)
     {
-        var state = _providers.GetOrAdd(providerId, static _ => new ProviderState());
-        lock (state)
+        lock (_sync)
         {
+            var state = GetOrAdd(providerId);
             if (state.Granted)
             {
                 return;
@@ -31,22 +35,15 @@ public sealed class RemoteConsentGuard
 
     public void Withdraw(string providerId)
     {
-        if (!_providers.TryGetValue(providerId, out var state))
-        {
-            return;
-        }
-
         CancellationTokenSource? revoke = null;
-        lock (state)
+        lock (_sync)
         {
-            if (!state.Granted)
+            if (!_providers.TryGetValue(providerId, out var state) || !state.Granted)
             {
                 return;
             }
 
             state.Granted = false;
-            state.WasWithdrawn = true;
-            state.Generation++;
             foreach (var workKey in state.ActiveWork.Keys)
             {
                 state.InvalidatedWork.Add(workKey);
@@ -56,23 +53,25 @@ public sealed class RemoteConsentGuard
             state.Revocation = new CancellationTokenSource();
         }
 
-        revoke?.Cancel();
+        revoke.Cancel();
     }
 
-    /// <summary>A lease for one request, or null when the service is not consented now or the work was invalidated by withdrawal.</summary>
+    /// <summary>A lease for one request, or null when consent is off or this retry of work cancelled by withdrawal is refused.</summary>
     public RemoteConsentLease? TryAcquire(string providerId, string workKey, CancellationToken cancellationToken)
     {
-        var state = _providers.GetOrAdd(providerId, static _ => new ProviderState());
-        lock (state)
+        lock (_sync)
         {
-            if (!state.Granted || state.InvalidatedWork.Contains(workKey))
+            var state = GetOrAdd(providerId);
+            if (!state.Granted)
             {
-                if (state.WasWithdrawn)
-                {
-                    // Work the engine offered while consent was withdrawn is invalidated too; a new grant must not revive it.
-                    state.InvalidatedWork.Add(workKey);
-                }
+                // Work offered while consent is off must not run on a later grant.
+                state.InvalidatedWork.Add(workKey);
+                return null;
+            }
 
+            if (state.InvalidatedWork.Remove(workKey))
+            {
+                // Refuse one retry of work cancelled by withdrawal; a later request with the same body is new work.
                 return null;
             }
 
@@ -85,20 +84,27 @@ public sealed class RemoteConsentGuard
     /// <summary>True while the lease still belongs to the active grant; a later re-consent has a new generation.</summary>
     public bool IsCurrent(RemoteConsentLease lease)
     {
-        if (!_providers.TryGetValue(lease.ProviderId, out var state))
+        lock (_sync)
         {
-            return false;
-        }
-
-        lock (state)
-        {
-            return state.Granted && state.Generation == lease.Generation;
+            return _providers.TryGetValue(lease.ProviderId, out var state)
+                   && state.Granted && state.Generation == lease.Generation;
         }
     }
 
-    private static void Release(ProviderState state, string workKey)
+    private ProviderState GetOrAdd(string providerId)
     {
-        lock (state)
+        if (!_providers.TryGetValue(providerId, out var state))
+        {
+            state = new ProviderState();
+            _providers[providerId] = state;
+        }
+
+        return state;
+    }
+
+    private void Release(ProviderState state, string workKey)
+    {
+        lock (_sync)
         {
             if (!state.ActiveWork.TryGetValue(workKey, out var count))
             {
@@ -116,20 +122,11 @@ public sealed class RemoteConsentGuard
         }
     }
 
-    private static bool IsGranted(ProviderState state)
-    {
-        lock (state)
-        {
-            return state.Granted;
-        }
-    }
-
     [System.Diagnostics.CodeAnalysis.SuppressMessage("Design", "CA1001:Types that own disposable fields should be disposable",
         Justification = "The guard owns the session's cancellation tokens and lives as long as the sender.")]
     private sealed class ProviderState
     {
         public bool Granted;
-        public bool WasWithdrawn;
         public long Generation;
         public CancellationTokenSource Revocation = new();
         public Dictionary<string, int> ActiveWork = new(StringComparer.Ordinal);

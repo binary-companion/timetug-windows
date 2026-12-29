@@ -9,8 +9,9 @@ namespace TimeTug.Platform.Inference;
 /// Sends the engine's requests to an external AI service: only to the chosen provider's own HTTPS address, following no redirect, with
 /// the key attached here and nowhere else. It logs nothing: a body holds two event titles.
 /// </summary>
-public sealed class RemoteInferenceSender(ICredentialStore credentials, RemoteUsageLimiter limiter, HttpClient client, TimeProvider time)
-    : IRemoteSendLog, IRemoteConsentSource
+public sealed class RemoteInferenceSender(ICredentialStore credentials, RemoteUsageLimiter limiter, HttpClient client, TimeProvider time,
+                                          RemoteConsentGuard? consent = null)
+    : IRemoteSendLog
 {
     /// <summary>Inside the engine's 30 second deadline.</summary>
     private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(25);
@@ -25,7 +26,7 @@ public sealed class RemoteInferenceSender(ICredentialStore credentials, RemoteUs
     private readonly ConcurrentDictionary<string, RemoteSendIssue> _issues = new(StringComparer.Ordinal);
 
     /// <summary>The consent shared with the controller; checked for every request before it can be sent.</summary>
-    public RemoteConsentGuard Consent { get; } = new();
+    public RemoteConsentGuard Consent { get; } = consent ?? new();
 
     /// <summary>The process-wide client for external services.</summary>
     public static HttpClient SharedClient => Shared.Value;
@@ -54,7 +55,7 @@ public sealed class RemoteInferenceSender(ICredentialStore credentials, RemoteUs
         var lease = Consent.TryAcquire(provider.Id, workKey, cancellationToken);
         if (lease is null)
         {
-            throw new EngineServiceException(ServiceErrorKind.Cancelled, "The external service could not be asked.");
+            throw Stale();
         }
 
         using (lease)
@@ -69,12 +70,7 @@ public sealed class RemoteInferenceSender(ICredentialStore credentials, RemoteUs
                     throw Refused(provider.Id, refusal);
                 }
 
-                token.ThrowIfCancellationRequested();
-
-                if (!Consent.IsCurrent(lease))
-                {
-                    throw Stale();
-                }
+                EnsureCurrent(lease, token);
 
                 using var timeout = new CancellationTokenSource(Timeout, time);
                 using var either = CancellationTokenSource.CreateLinkedTokenSource(token, timeout.Token);
@@ -84,12 +80,7 @@ public sealed class RemoteInferenceSender(ICredentialStore credentials, RemoteUs
                     using var response = await client.SendAsync(message, HttpCompletionOption.ResponseHeadersRead, either.Token).ConfigureAwait(false);
                     var body = await ReadAsync(response.Content, either.Token).ConfigureAwait(false)
                                ?? throw Refused(provider.Id, RemoteSendIssue.ServerError);
-                    token.ThrowIfCancellationRequested();
-
-                    if (!Consent.IsCurrent(lease))
-                    {
-                        throw Stale();
-                    }
+                    EnsureCurrent(lease, token);
 
                     var status = (int)response.StatusCode;
                     Remember(provider.Id, status switch
@@ -167,6 +158,15 @@ public sealed class RemoteInferenceSender(ICredentialStore credentials, RemoteUs
         else
         {
             _issues.TryRemove(providerId, out _);
+        }
+    }
+
+    private void EnsureCurrent(RemoteConsentLease lease, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        if (!Consent.IsCurrent(lease))
+        {
+            throw Stale();
         }
     }
 

@@ -8,7 +8,7 @@ namespace TimeTug.Platform.Settings;
 /// Never throws: what cannot be read is "not chosen" and "not consented", and what cannot be written is dropped and logged.
 /// </summary>
 public sealed class LocalSettingsRemoteInferencePreferences(IDictionary<string, object> values, IDiagnostics? diagnostics = null)
-    : IRemoteInferencePreferences, IRemoteConsentStore
+    : IRemoteInferencePreferences
 {
     private const string ChoiceKey = "RemoteInference.Provider";
 
@@ -21,17 +21,13 @@ public sealed class LocalSettingsRemoteInferencePreferences(IDictionary<string, 
         set => Write(ChoiceKey, value);
     }
 
-    public bool IsConsented(string providerId) => Read(ConsentKey(providerId)) is true;
-
-    public void SetConsent(string providerId, bool granted) => Write(ConsentKey(providerId), granted);
-
     public string? Model(string providerId) => Read(ModelKey(providerId)) as string;
 
     public void SetModel(string providerId, string model) => Write(ModelKey(providerId), model);
 
     public RemoteConsentTake TakeConsent(string providerId)
     {
-        if (IsConsented(providerId) is false)
+        if (Read(ConsentKey(providerId)) is not true)
         {
             return RemoteConsentTake.None;
         }
@@ -39,9 +35,7 @@ public sealed class LocalSettingsRemoteInferencePreferences(IDictionary<string, 
         return TryWriteConsent(providerId, false) ? RemoteConsentTake.Granted : RemoteConsentTake.Failed;
     }
 
-    public bool RememberConsent(string providerId) => TryWriteConsent(providerId, true);
-
-    public bool ForgetConsent(string providerId) => TryWriteConsent(providerId, false);
+    public bool SetConsent(string providerId, bool granted) => TryWriteConsent(providerId, granted);
 
     private static string ConsentKey(string providerId) => "RemoteInference.Consent." + providerId;
 
@@ -50,21 +44,7 @@ public sealed class LocalSettingsRemoteInferencePreferences(IDictionary<string, 
     private bool TryWriteConsent(string providerId, bool expected)
     {
         var key = ConsentKey(providerId);
-        if (!TryWrite(key, expected))
-        {
-            return false;
-        }
-
-        try
-        {
-            var stored = values.TryGetValue(key, out var value) ? value : null;
-            return stored is bool actual && actual == expected;
-        }
-        catch (Exception e) when (e is InvalidOperationException or System.Runtime.InteropServices.COMException or KeyNotFoundException or NotSupportedException)
-        {
-            diagnostics?.Record("warning", "inference", $"a stored choice could not be read ({e.GetType().Name})");
-            return false;
-        }
+        return TryWrite(key, expected) && Read(key) is bool actual && actual == expected;
     }
 
     private object? Read(string key)

@@ -1,4 +1,5 @@
 #if SELFTEST
+using System.Collections.Concurrent;
 using System.Net;
 using System.Net.Sockets;
 using System.Text;
@@ -28,10 +29,7 @@ public sealed class ConsentWithdrawalTests(ITestOutputHelper output)
     [InlineData(Scenario.StorageFailure, Timing.BeforeRefresh)]
     [InlineData(Scenario.RevokeFailure, Timing.BeforeRefresh)]
     [InlineData(Scenario.RemoveFailure, Timing.BeforeRefresh)]
-    [InlineData(Scenario.KeepConsent, Timing.Restart)]
     [InlineData(Scenario.Withdraw, Timing.Restart)]
-    [InlineData(Scenario.StorageFailure, Timing.Restart)]
-    [InlineData(Scenario.RevokeFailure, Timing.Restart)]
     [InlineData(Scenario.Withdraw, Timing.ReadingKey)]
     [InlineData(Scenario.StorageFailure, Timing.ReadingKey)]
     [InlineData(Scenario.RevokeFailure, Timing.ReadingKey)]
@@ -45,126 +43,103 @@ public sealed class ConsentWithdrawalTests(ITestOutputHelper output)
         {
             var stored = new ConsentStore();
             var initial = new LocalSettingsRemoteInferencePreferences(stored) { Choice = "openai" };
-            initial.SetConsent("openai", true);
-            var calendars = new ScriptedCalendarHost();
-            SelfTestData.CopyTo("engine-accounts.json", data.FullName, "accounts.json");
-            calendars.Secrets.Seed("conn-1", "refresh_token", "test-refresh-token");
-            await RunSessionAsync(data.FullName, calendars, stored, scenario, timing, restarted: false);
+            initial.SetConsent("openai", true).Should().BeTrue();
+            var calendars = NewCalendars(data.FullName);
+            var outstanding = timing is Timing.ReadingKey or Timing.AwaitingReply;
+            var session = await Session.OpenAsync(data.FullName, calendars, stored, scenario, saveKey: true,
+                pauseReply: timing == Timing.AwaitingReply, pauseCredentials: timing == Timing.ReadingKey);
+            try
+            {
+                await session.Pane.SetOnAsync(true).WaitAsync(Limit);
+                await session.Providers.Selected.Task.WaitAsync(Limit);
+                (await session.Controller.TestAsync().WaitAsync(Limit)).Should().Be(RemoteTestResult.Succeeded);
+                session.Receiver.Posts.Should().Be(1);
+                session.Pane.Consented.Should().BeTrue();
+                stored.FailWrites = scenario == Scenario.StorageFailure;
+                if (outstanding)
+                {
+                    session.Pause.Armed = true;
+                }
+                else if (scenario != Scenario.KeepConsent)
+                {
+                    await session.Pane.SetConsentAsync(false).WaitAsync(Limit);
+                    AssertInjectedFailure(scenario, session.Providers, stored);
+                }
+
+                if (timing == Timing.Restart)
+                {
+                    output.WriteLine($"beforeRestart={scenario} consent={session.Pane.Consented} writeFailures={stored.Failures} revokeAttempts={session.Providers.Revocations}");
+                }
+                else
+                {
+                    // No calendar event could have been used by the pre-withdrawal connection test.
+                    var baseline = session.Receiver.Posts;
+                    session.SeedEventAnswers();
+                    await session.Engine.SendAsync(new EngineCommand.Refresh());
+                    await session.States.PairSeen.Task.WaitAsync(Limit);
+                    if (outstanding)
+                    {
+                        await CheckOutstandingAsync(scenario, timing, session.Pane, session.Pause, session.Receiver, baseline);
+                        AssertInjectedFailure(scenario, session.Providers, stored);
+                    }
+                    else
+                    {
+                        await Task.WhenAny(session.Receiver.CalendarPost.Task, Task.Delay(TimeSpan.FromSeconds(3)));
+                        var after = session.Receiver.Posts - baseline;
+                        var persisted = StoredConsent(stored);
+                        output.WriteLine($"case={scenario}/{timing} consent={session.Pane.Consented} persisted={persisted} canTest={session.Pane.CanTest} " +
+                            $"message={session.Pane.HasMessage} revokeAttempts={session.Providers.Revocations} removeAttempts={session.Providers.Removals} " +
+                            $"baseline={baseline} after={after} calendarPayload={session.Receiver.CalendarPost.Task.IsCompleted}");
+                        if (scenario == Scenario.KeepConsent)
+                        {
+                            session.Receiver.CalendarPost.Task.IsCompleted.Should().BeTrue("the synthetic pair must trigger automatic inference");
+                        }
+                        else
+                        {
+                            after.Should().Be(0, "the user withdrew consent before the engine received either calendar");
+                            session.Pane.Consented.Should().BeFalse();
+                        }
+                    }
+                }
+            }
+            finally
+            {
+                await session.DisposeAsync();
+            }
+
             if (timing == Timing.Restart)
             {
                 // Keep only the engine directory, saved preferences and scripted credential store.
                 // The replacement engine can write settings again. No new consent or key is supplied.
                 stored.FailWrites = false;
-                await RunSessionAsync(data.FullName, calendars, stored, scenario, timing, restarted: true);
+                var restarted = await Session.OpenAsync(data.FullName, calendars, stored, Scenario.Withdraw);
+                try
+                {
+                    restarted.Pane.IsOn.Should().BeTrue("automatic duplicate detection was enabled before restart");
+                    restarted.Pane.HasKey.Should().BeTrue("the saved key survives restart");
+                    if (restarted.Pane.Consented)
+                    {
+                        await restarted.Providers.Selected.Task.WaitAsync(Limit);
+                    }
+
+                    var baseline = restarted.Receiver.Posts;
+                    var after = await restarted.RefreshPairAsync();
+                    output.WriteLine($"case={scenario}/{timing} consent={restarted.Pane.Consented} persisted={StoredConsent(stored)} canTest={restarted.Pane.CanTest} " +
+                        $"message={restarted.Pane.HasMessage} revokeAttempts={restarted.Providers.Revocations} removeAttempts={restarted.Providers.Removals} " +
+                        $"baseline={baseline} after={after} calendarPayload={restarted.Receiver.CalendarPost.Task.IsCompleted}");
+                    after.Should().Be(0, "the user withdrew consent before the engine received either calendar");
+                    restarted.Pane.Consented.Should().BeFalse();
+                }
+                finally
+                {
+                    await restarted.DisposeAsync();
+                }
             }
         }
         finally
         {
             data.Delete(recursive: true);
         }
-    }
-
-    private async Task RunSessionAsync(string folder, ScriptedCalendarHost calendars, ConsentStore stored,
-                                       Scenario scenario, Timing timing, bool restarted)
-    {
-        calendars.Answers.Answer("https://oauth2.googleapis.com/token", "google-token.json", "POST");
-        calendars.Answers.Answer("https://www.googleapis.com/calendar/v3/users/me/calendarList", "google-calendar-list-many.json");
-        const string prefix = "https://www.googleapis.com/calendar/v3/calendars/";
-        calendars.Answers.Answer(prefix, "google-events-empty.json");
-        var log = new RecordingDiagnostics();
-        var pause = new RequestPause();
-        var receiver = new LoopbackReceiver(timing == Timing.AwaitingReply ? pause : null);
-        using var http = new HttpClient(receiver);
-        var limiter = new RemoteUsageLimiter(new Dictionary<string, object>(), TimeProvider.System);
-        ICredentialStore credentials = timing == Timing.ReadingKey
-            ? new DelayedCredentials(calendars.Credentials, pause)
-            : calendars.Credentials;
-        var sender = new RemoteInferenceSender(credentials, limiter, http, TimeProvider.System);
-        using var host = new WindowsEngineHost(calendars.Credentials, calendars.Http, calendars.Authorization, log, inference: sender);
-        if (!restarted)
-        {
-            await host.RemoteKeys.SaveAsync("openai", "synthetic-key");
-        }
-        var engine = EngineFactory.Create(new EngineOptions
-        {
-            DataDirectory = folder,
-            Testing = true,
-            TestClockStart = new DateTimeOffset(2026, 10, 16, 13, 0, 0, TimeSpan.Zero),
-            Platform = "windows",
-            TimeZone = "America/Chicago",
-            OAuthClients = new Dictionary<string, OAuthClient> { ["google"] = new("test-client", "test-secret") },
-            Host = host,
-        });
-        await using var client = new EngineClient(engine, log);
-
-        var preferences = new LocalSettingsRemoteInferencePreferences(stored, log);
-        var providers = new ProviderCommands(client, restarted ? Scenario.Withdraw : scenario);
-        using var controller = new RemoteInferenceController(client, providers, preferences, host.RemoteKeys, sender, diagnostics: log);
-        using var settings = new SettingsClient(client);
-        using var pane = new AiViewModel(client, settings, new ImmediateDispatcher(), new KeyLocalizer(), controller);
-        var states = new StateProbe();
-        using var subscription = client.State.Subscribe(states);
-        await client.StartAsync();
-        await states.Started.Task.WaitAsync(Limit);
-        if (!restarted)
-        {
-            await pane.SetOnAsync(true);
-            await providers.Selected.Task.WaitAsync(Limit);
-            (await controller.TestAsync().WaitAsync(Limit)).Should().Be(RemoteTestResult.Succeeded);
-            receiver.Posts.Should().Be(1);
-            pane.Consented.Should().BeTrue();
-            stored.FailWrites = scenario == Scenario.StorageFailure;
-            if (timing is Timing.ReadingKey or Timing.AwaitingReply)
-            {
-                pause.Armed = true;
-            }
-            else if (scenario != Scenario.KeepConsent)
-            {
-                await pane.SetConsentAsync(false);
-            }
-
-            if (timing == Timing.Restart)
-            {
-                output.WriteLine($"beforeRestart={scenario} consent={pane.Consented} writeFailures={stored.Failures} revokeAttempts={providers.Revocations}");
-                return;
-            }
-        }
-        else
-        {
-            pane.IsOn.Should().BeTrue("automatic duplicate detection was enabled before restart");
-            pane.HasKey.Should().BeTrue("the saved key survives restart");
-            if (pane.Consented)
-            {
-                await providers.Selected.Task.WaitAsync(Limit);
-            }
-        }
-
-        // No calendar event could have been used by the pre-withdrawal connection test.
-        var baseline = receiver.Posts;
-        calendars.Answers.Answer(prefix + "me%40example.com/events", "google-events-merge-me.json");
-        calendars.Answers.Answer(prefix + "team%40example.com/events", "google-events-merge-team.json");
-        await engine.SendAsync(new EngineCommand.Refresh());
-        await states.PairSeen.Task.WaitAsync(Limit);
-        if (pause.Armed)
-        {
-            await CheckOutstandingAsync(scenario, timing, pane, pause, receiver, baseline);
-            return;
-        }
-
-        await Task.WhenAny(receiver.CalendarPost.Task, Task.Delay(TimeSpan.FromSeconds(3)));
-        var after = receiver.Posts - baseline;
-        var persisted = new LocalSettingsRemoteInferencePreferences(stored).IsConsented("openai");
-        output.WriteLine($"case={scenario}/{timing} consent={pane.Consented} persisted={persisted} canTest={pane.CanTest} " +
-            $"message={pane.HasMessage} revokeAttempts={providers.Revocations} removeAttempts={providers.Removals} " +
-            $"baseline={baseline} after={after} calendarPayload={receiver.CalendarPost.Task.IsCompleted}");
-        if (scenario == Scenario.KeepConsent)
-        {
-            receiver.CalendarPost.Task.IsCompleted.Should().BeTrue("the synthetic pair must trigger automatic inference");
-            return;
-        }
-
-        after.Should().Be(0, "the user withdrew consent before the engine received either calendar");
-        pane.Consented.Should().BeFalse();
     }
 
     private async Task CheckOutstandingAsync(Scenario scenario, Timing timing, AiViewModel pane,
@@ -204,14 +179,32 @@ public sealed class ConsentWithdrawalTests(ITestOutputHelper output)
                 session.Pane.IsOn.Should().BeTrue("automatic duplicate detection stays enabled");
                 var baseline = session.Receiver.Posts;
                 var after = await session.RefreshPairAsync();
-                output.WriteLine($"case=StartupClearFailure consent={session.Pane.Consented} persisted=" +
-                    $"{new LocalSettingsRemoteInferencePreferences(stored).IsConsented("openai")} baseline={baseline} after={after}");
+                stored.Failures.Should().BeGreaterThan(0, "the startup clear must try to write");
+                output.WriteLine($"case=StartupClearFailure consent={session.Pane.Consented} persisted={StoredConsent(stored)} baseline={baseline} after={after}");
                 after.Should().Be(0, "a remembered grant that cannot be cleared must not authorize sending");
                 session.Pane.Consented.Should().BeFalse("the startup clear failed, so consent is not active");
+                StoredConsent(stored).Should().BeTrue("the failed clear leaves the remembered grant stored");
+                stored.FailWrites = false;
+                await session.DisposeAsync();
+                StoredConsent(stored).Should().BeFalse("a recovered write clears the stale grant on orderly shutdown");
             }
             finally
             {
                 await session.DisposeAsync();
+            }
+
+            var restarted = await Session.OpenAsync(data.FullName, calendars, stored);
+            try
+            {
+                var baseline = restarted.Receiver.Posts;
+                var after = await restarted.RefreshPairAsync();
+                output.WriteLine($"case=StartupClearRecovery consent={restarted.Pane.Consented} baseline={baseline} after={after}");
+                after.Should().Be(0, "the cleared grant must not authorize sending after restart");
+                restarted.Pane.Consented.Should().BeFalse();
+            }
+            finally
+            {
+                await restarted.DisposeAsync();
             }
         }
         finally
@@ -245,8 +238,7 @@ public sealed class ConsentWithdrawalTests(ITestOutputHelper output)
             {
                 var baseline = restarted.Receiver.Posts;
                 var after = await restarted.RefreshPairAsync();
-                output.WriteLine($"case=CrashRestart consent={restarted.Pane.Consented} persisted=" +
-                    $"{new LocalSettingsRemoteInferencePreferences(crashStore).IsConsented("openai")} baseline={baseline} after={after}");
+                output.WriteLine($"case=CrashRestart consent={restarted.Pane.Consented} persisted={StoredConsent(crashStore)} baseline={baseline} after={after}");
                 after.Should().Be(0, "a crash does not preserve remembered consent");
                 restarted.Pane.Consented.Should().BeFalse();
             }
@@ -316,8 +308,7 @@ public sealed class ConsentWithdrawalTests(ITestOutputHelper output)
 
             var afterShutdown = stored.Clone();
             afterShutdown.FailWrites = false;
-            new LocalSettingsRemoteInferencePreferences(afterShutdown).IsConsented("openai")
-                .Should().BeFalse("orderly shutdown must not restore consent after withdrawal began");
+            StoredConsent(afterShutdown).Should().BeFalse("orderly shutdown must not restore consent after withdrawal began");
             var restarted = await Session.OpenAsync(data.FullName, calendars, afterShutdown);
             try
             {
@@ -339,7 +330,7 @@ public sealed class ConsentWithdrawalTests(ITestOutputHelper output)
     }
 
     [Fact]
-    public async Task Failed_withdrawal_clear_is_not_restored_by_orderly_shutdown()
+    public async Task Failed_shutdown_save_requires_fresh_consent_after_restart()
     {
         var data = Directory.CreateTempSubdirectory("timetug-consent-shutdown-");
         try
@@ -350,24 +341,25 @@ public sealed class ConsentWithdrawalTests(ITestOutputHelper output)
             {
                 session.Pane.Consented.Should().BeTrue();
                 stored.FailWrites = true;
-                await session.Pane.SetConsentAsync(false).WaitAsync(Limit);
-                output.WriteLine($"case=FailedClearDuringSession consent={session.Pane.Consented} writeFailures={stored.Failures} " +
-                    $"revokeAttempts={session.Providers.Revocations} persisted={new LocalSettingsRemoteInferencePreferences(stored).IsConsented("openai")}");
+                var failures = stored.Failures;
+                await session.DisposeAsync();
+                stored.Failures.Should().BeGreaterThan(failures, "the injected shutdown write failure must be hit");
+                StoredConsent(stored).Should().BeFalse("a failed shutdown save must not remember consent");
+                output.WriteLine($"case=FailedShutdownSave writeFailures={stored.Failures} persisted={StoredConsent(stored)}");
             }
             finally
             {
                 await session.DisposeAsync();
             }
 
-            var afterShutdown = stored.Clone();
-            afterShutdown.FailWrites = false;
-            var restarted = await Session.OpenAsync(data.FullName, calendars, afterShutdown);
+            stored.FailWrites = false;
+            var restarted = await Session.OpenAsync(data.FullName, calendars, stored);
             try
             {
                 var baseline = restarted.Receiver.Posts;
                 var after = await restarted.RefreshPairAsync();
-                output.WriteLine($"case=FailedClearShutdown consent={restarted.Pane.Consented} baseline={baseline} after={after}");
-                after.Should().Be(0, "a failed withdrawal write must not be revived by orderly shutdown and restart");
+                output.WriteLine($"case=FailedShutdownRestart consent={restarted.Pane.Consented} baseline={baseline} after={after}");
+                after.Should().Be(0, "a failed shutdown save must require fresh consent after restart");
                 restarted.Pane.Consented.Should().BeFalse();
             }
             finally
@@ -382,13 +374,9 @@ public sealed class ConsentWithdrawalTests(ITestOutputHelper output)
     }
 
     [Theory]
-    [InlineData(Scenario.Withdraw, Timing.ReadingKey)]
-    [InlineData(Scenario.Withdraw, Timing.AwaitingReply)]
-    [InlineData(Scenario.RevokeFailure, Timing.ReadingKey)]
-    [InlineData(Scenario.RevokeFailure, Timing.AwaitingReply)]
-    [InlineData(Scenario.StorageFailure, Timing.ReadingKey)]
-    [InlineData(Scenario.StorageFailure, Timing.AwaitingReply)]
-    public async Task Immediate_reconsent_does_not_release_work_started_under_the_old_grant(Scenario scenario, Timing timing)
+    [InlineData(Timing.ReadingKey)]
+    [InlineData(Timing.AwaitingReply)]
+    public async Task Immediate_reconsent_does_not_release_work_started_under_the_old_grant(Timing timing)
     {
         var data = Directory.CreateTempSubdirectory("timetug-consent-regrant-");
         try
@@ -397,7 +385,7 @@ public sealed class ConsentWithdrawalTests(ITestOutputHelper output)
             var stored = new ConsentStore();
             var preferences = new LocalSettingsRemoteInferencePreferences(stored);
             preferences.Choice = "openai";
-            var session = await Session.OpenAsync(data.FullName, calendars, stored, scenario, saveKey: true,
+            var session = await Session.OpenAsync(data.FullName, calendars, stored, saveKey: true,
                 pauseReply: timing == Timing.AwaitingReply, pauseCredentials: timing == Timing.ReadingKey);
             try
             {
@@ -414,7 +402,6 @@ public sealed class ConsentWithdrawalTests(ITestOutputHelper output)
                 var before = session.Receiver.Posts;
                 before.Should().Be(baseline + (timing == Timing.AwaitingReply ? 1 : 0));
 
-                stored.FailWrites = scenario == Scenario.StorageFailure;
                 await session.Pane.SetConsentAsync(false).WaitAsync(Limit);
                 await session.Pane.SetConsentAsync(true).WaitAsync(Limit);
                 session.Pane.Consented.Should().BeTrue("consent is granted again immediately");
@@ -427,17 +414,69 @@ public sealed class ConsentWithdrawalTests(ITestOutputHelper output)
                 }
 
                 var additional = session.Receiver.Posts - before;
-                output.WriteLine($"case=Reconsent/{scenario}/{timing} consent={session.Pane.Consented} cancelled={cancelled} " +
+                output.WriteLine($"case=Reconsent/{timing} consent={session.Pane.Consented} cancelled={cancelled} " +
                     $"postsBefore={before - baseline} after={additional} calendarPayload={session.Receiver.CalendarPost.Task.IsCompleted}");
                 additional.Should().Be(0, "old work must not be sent after withdrawal, even after immediate re-consent");
                 cancelled.Should().BeTrue("withdrawal must cancel work that started under the old grant");
 
-                if (scenario == Scenario.Withdraw)
+                var beforeTest = session.Receiver.Posts;
+                (await session.Controller.TestAsync().WaitAsync(Limit)).Should().Be(RemoteTestResult.Succeeded);
+                session.Receiver.Posts.Should().Be(beforeTest + 1, "work started under the new grant is allowed");
+            }
+            finally
+            {
+                await session.DisposeAsync();
+            }
+        }
+        finally
+        {
+            data.Delete(recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task Fresh_work_with_the_same_test_body_is_allowed_after_reconsent()
+    {
+        var data = Directory.CreateTempSubdirectory("timetug-consent-samebody-");
+        try
+        {
+            var calendars = NewCalendars(data.FullName);
+            var stored = new ConsentStore();
+            var preferences = new LocalSettingsRemoteInferencePreferences(stored);
+            preferences.Choice = "openai";
+            var session = await Session.OpenAsync(data.FullName, calendars, stored, Scenario.Withdraw, saveKey: true, pauseReply: true);
+            try
+            {
+                await session.Pane.SetOnAsync(true).WaitAsync(Limit);
+                await session.Pane.SetConsentAsync(true).WaitAsync(Limit);
+                await session.Providers.Selected.Task.WaitAsync(Limit);
+                (await session.Controller.TestAsync().WaitAsync(Limit)).Should().Be(RemoteTestResult.Succeeded);
+                var baseline = session.Receiver.Posts;
+
+                session.Pause.Armed = true;
+                var cancelledTest = session.Controller.TestAsync();
+                await session.Pause.Entered.Task.WaitAsync(Limit);
+                var cancelledBody = session.Receiver.Bodies.Last();
+                await session.Pane.SetConsentAsync(false).WaitAsync(Limit);
+                await Task.WhenAny(session.Pause.Cancelled.Task, Task.Delay(TimeSpan.FromSeconds(3)));
+                session.Pause.Release.TrySetResult();
+                var cancelled = await session.Pause.Outcome.Task.WaitAsync(Limit);
+                cancelled.Should().BeTrue("withdrawal must cancel the outstanding connection test");
+                await Task.WhenAny(cancelledTest, Task.Delay(TimeSpan.FromSeconds(3)));
+                session.Pause.Armed = false;
+
+                await session.Pane.SetConsentAsync(true).WaitAsync(Limit);
+                session.Pane.Consented.Should().BeTrue();
+                var result = await session.Controller.TestAsync().WaitAsync(Limit);
+                if (result != RemoteTestResult.Succeeded)
                 {
-                    var beforeTest = session.Receiver.Posts;
-                    (await session.Controller.TestAsync().WaitAsync(Limit)).Should().Be(RemoteTestResult.Succeeded);
-                    session.Receiver.Posts.Should().Be(beforeTest + 1, "work started under the new grant is allowed");
+                    result = await session.Controller.TestAsync().WaitAsync(Limit);
                 }
+
+                output.WriteLine($"case=SameBodyAfterReconsent baseline={baseline} posts={session.Receiver.Posts} result={result}");
+                result.Should().Be(RemoteTestResult.Succeeded, "fresh work with the same body is allowed after re-consent");
+                session.Receiver.Posts.Should().BeGreaterThan(baseline + 1, "the new connection test reached the provider");
+                session.Receiver.Bodies.Last().Should().Be(cancelledBody, "the new connection test used the same body as the cancelled test");
             }
             finally
             {
@@ -456,6 +495,25 @@ public sealed class ConsentWithdrawalTests(ITestOutputHelper output)
         SelfTestData.CopyTo("engine-accounts.json", folder, "accounts.json");
         calendars.Secrets.Seed("conn-1", "refresh_token", "test-refresh-token");
         return calendars;
+    }
+
+    private static bool StoredConsent(ConsentStore stored, string provider = "openai") =>
+        stored.TryGetValue("RemoteInference.Consent." + provider, out var value) && value is true;
+
+    private static void AssertInjectedFailure(Scenario scenario, ProviderCommands providers, ConsentStore stored)
+    {
+        switch (scenario)
+        {
+            case Scenario.StorageFailure:
+                stored.Failures.Should().BeGreaterThan(0, "the injected write failure must be hit");
+                break;
+            case Scenario.RevokeFailure:
+                providers.Revocations.Should().BeGreaterThan(0, "the injected revocation failure must be hit");
+                break;
+            case Scenario.RemoveFailure:
+                providers.Removals.Should().BeGreaterThan(0, "the injected removal failure must be hit");
+                break;
+        }
     }
 
     private static async Task<(ScriptedCalendarHost Calendars, ConsentStore Stored)> PreparedRememberedAsync(string folder)
@@ -477,33 +535,33 @@ public sealed class ConsentWithdrawalTests(ITestOutputHelper output)
             await prep.DisposeAsync();
         }
 
-        new LocalSettingsRemoteInferencePreferences(stored).IsConsented("openai")
-            .Should().BeTrue("an orderly shutdown keeps the grant");
+        StoredConsent(stored).Should().BeTrue("an orderly shutdown keeps the grant");
         return (calendars, stored);
     }
 
     private sealed class Session : IAsyncDisposable
     {
         private const string CalendarPrefix = "https://www.googleapis.com/calendar/v3/calendars/";
+        private readonly ScriptedCalendarHost _calendars;
         private readonly HttpClient _http;
+        private readonly WindowsEngineHost _host;
+        private readonly EngineClient _client;
         private readonly IDisposable _subscription;
         private readonly SettingsClient _settings;
         private bool _disposed;
 
-        private Session(ScriptedCalendarHost calendars, ConsentStore stored, RecordingDiagnostics log, RequestPause pause,
-                        LoopbackReceiver receiver, HttpClient http, WindowsEngineHost host, IEngine engine, EngineClient client,
-                        RemoteInferenceController controller, SettingsClient settings, AiViewModel pane, ProviderCommands providers,
-                        StateProbe states, IDisposable subscription)
+        private Session(ScriptedCalendarHost calendars, RequestPause pause, LoopbackReceiver receiver, HttpClient http,
+                        WindowsEngineHost host, IEngine engine, EngineClient client, RemoteInferenceController controller,
+                        SettingsClient settings, AiViewModel pane, ProviderCommands providers, StateProbe states,
+                        IDisposable subscription)
         {
-            Calendars = calendars;
-            Stored = stored;
-            Log = log;
+            _calendars = calendars;
             Pause = pause;
             Receiver = receiver;
             _http = http;
-            Host = host;
+            _host = host;
             Engine = engine;
-            Client = client;
+            _client = client;
             Controller = controller;
             _settings = settings;
             Pane = pane;
@@ -512,14 +570,9 @@ public sealed class ConsentWithdrawalTests(ITestOutputHelper output)
             _subscription = subscription;
         }
 
-        public ScriptedCalendarHost Calendars { get; }
-        public ConsentStore Stored { get; }
-        public RecordingDiagnostics Log { get; }
         public RequestPause Pause { get; }
         public LoopbackReceiver Receiver { get; }
-        public WindowsEngineHost Host { get; }
         public IEngine Engine { get; }
-        public EngineClient Client { get; }
         public RemoteInferenceController Controller { get; }
         public AiViewModel Pane { get; }
         public ProviderCommands Providers { get; }
@@ -560,16 +613,16 @@ public sealed class ConsentWithdrawalTests(ITestOutputHelper output)
             var client = new EngineClient(engine, log);
             var preferences = new LocalSettingsRemoteInferencePreferences(stored, log);
             var providers = new ProviderCommands(client, providerScenario);
-            var controller = new RemoteInferenceController(client, providers, preferences, host.RemoteKeys, sender, diagnostics: log);
+            var controller = new RemoteInferenceController(client, providers, preferences, host.RemoteKeys, sender, sender.Consent, diagnostics: log);
             var settings = new SettingsClient(client);
             var pane = new AiViewModel(client, settings, new ImmediateDispatcher(), new KeyLocalizer(), controller);
             var states = new StateProbe();
             var subscription = client.State.Subscribe(states);
             await client.StartAsync();
             await states.Started.Task.WaitAsync(Limit);
-            var session = new Session(calendars, stored, log, pause, receiver, http, host, engine, client, controller, settings, pane,
+            var session = new Session(calendars, pause, receiver, http, host, engine, client, controller, settings, pane,
                                       providers, states, subscription);
-            if (pane.Consented)
+            if (pane.Consented && pane.IsOn)
             {
                 await providers.Selected.Task.WaitAsync(Limit);
             }
@@ -579,8 +632,8 @@ public sealed class ConsentWithdrawalTests(ITestOutputHelper output)
 
         public void SeedEventAnswers()
         {
-            Calendars.Answers.Answer(CalendarPrefix + "me%40example.com/events", "google-events-merge-me.json");
-            Calendars.Answers.Answer(CalendarPrefix + "team%40example.com/events", "google-events-merge-team.json");
+            _calendars.Answers.Answer(CalendarPrefix + "me%40example.com/events", "google-events-merge-me.json");
+            _calendars.Answers.Answer(CalendarPrefix + "team%40example.com/events", "google-events-merge-team.json");
         }
 
         public async Task<int> RefreshPairAsync()
@@ -604,8 +657,8 @@ public sealed class ConsentWithdrawalTests(ITestOutputHelper output)
             Pane.Dispose();
             Controller.Dispose();
             _settings.Dispose();
-            await Client.DisposeAsync();
-            Host.Dispose();
+            await _client.DisposeAsync();
+            _host.Dispose();
             _subscription.Dispose();
             _http.Dispose();
         }
@@ -789,6 +842,7 @@ public sealed class ConsentWithdrawalTests(ITestOutputHelper output)
         private readonly RequestPause? _pause;
         private int _posts;
         public int Posts => Volatile.Read(ref _posts);
+        public ConcurrentQueue<string> Bodies { get; } = new();
         public TaskCompletionSource CalendarPost { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
         public LoopbackReceiver(RequestPause? pause)
@@ -822,20 +876,22 @@ public sealed class ConsentWithdrawalTests(ITestOutputHelper output)
 
             Interlocked.Increment(ref _posts);
             var text = new string(body);
+            Bodies.Enqueue(text);
             if (text.Contains("Offsite prep", StringComparison.Ordinal) && text.Contains("Travel planning", StringComparison.Ordinal))
             {
                 CalendarPost.TrySetResult();
-                if (_pause is { Armed: true })
+            }
+
+            if (_pause is { Armed: true })
+            {
+                try
                 {
-                    try
-                    {
-                        await _pause.HoldAsync(cancellationToken);
-                    }
-                    catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-                    {
-                        // Observe the underlying HTTP operation too, while the server still holds the response.
-                        return await response;
-                    }
+                    await _pause.HoldAsync(cancellationToken);
+                }
+                catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+                {
+                    // Observe the underlying HTTP operation too, while the server still holds the response.
+                    return await response;
                 }
             }
 

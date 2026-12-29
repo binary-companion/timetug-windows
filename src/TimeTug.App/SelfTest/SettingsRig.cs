@@ -35,7 +35,7 @@ internal sealed class SettingsRig : IDisposable
         var dispatcher = new DispatcherQueueDispatcher(queue);
         _client = new SettingsClient(tug.Engine);
         _remote = new RemoteInferenceController(tug.Engine, tug.Engine, new LocalSettingsRemoteInferencePreferences(new Dictionary<string, object>()),
-            UnavailableRemoteInference.Instance, UnavailableRemoteInference.Instance);
+            UnavailableRemoteInference.Instance, UnavailableRemoteInference.Instance, new RemoteConsentGuard());
         LogFolder = Path.Combine(tug.Run.Folder, "logs");
         Log = new RollingFileLog(LogFolder);
         Clipboard = new RecordingClipboard();

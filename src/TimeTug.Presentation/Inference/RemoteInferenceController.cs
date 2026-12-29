@@ -35,45 +35,34 @@ public sealed class RemoteInferenceController : IDisposable
     private int _disposed;
 
     public RemoteInferenceController(IEngineClient engine, IRemoteProviderClient providers, IRemoteInferencePreferences preferences,
-                                     IRemoteKeyStore keys, IRemoteSendLog log, TimeProvider? time = null, IDiagnostics? diagnostics = null)
+                                     IRemoteKeyStore keys, IRemoteSendLog log, RemoteConsentGuard consent,
+                                     TimeProvider? time = null, IDiagnostics? diagnostics = null)
     {
         ArgumentNullException.ThrowIfNull(engine);
         ArgumentNullException.ThrowIfNull(providers);
         ArgumentNullException.ThrowIfNull(preferences);
         ArgumentNullException.ThrowIfNull(keys);
         ArgumentNullException.ThrowIfNull(log);
+        ArgumentNullException.ThrowIfNull(consent);
         _engine = engine;
         _providers = providers;
         _preferences = preferences;
         _keys = keys;
         _log = log;
+        _consent = consent;
         _time = time ?? TimeProvider.System;
         _diagnostics = diagnostics;
-        _consent = (log as IRemoteConsentSource)?.Consent ?? new RemoteConsentGuard();
-        if (preferences is IRemoteConsentStore store)
+        foreach (var provider in RemoteProvider.All)
         {
-            foreach (var provider in RemoteProvider.All)
+            switch (preferences.TakeConsent(provider.Id))
             {
-                switch (store.TakeConsent(provider.Id))
-                {
-                    case RemoteConsentTake.Granted:
-                        _consent.Grant(provider.Id);
-                        break;
-                    case RemoteConsentTake.Failed:
-                        _staleConsent.Add(provider.Id);
-                        _diagnostics?.Record("warning", "inference", "a remembered consent could not be cleared");
-                        break;
-                }
-            }
-        }
-        else
-        {
-            foreach (var provider in RemoteProvider.All)
-            {
-                if (preferences.IsConsented(provider.Id))
-                {
+                case RemoteConsentTake.Granted:
                     _consent.Grant(provider.Id);
-                }
+                    break;
+                case RemoteConsentTake.Failed:
+                    _staleConsent.Add(provider.Id);
+                    _diagnostics?.Record("warning", "inference", "a remembered consent could not be cleared");
+                    break;
             }
         }
 
@@ -99,11 +88,6 @@ public sealed class RemoteInferenceController : IDisposable
             {
                 _consent.Withdraw(old.Id);
             }
-
-            if (_preferences is not IRemoteConsentStore)
-            {
-                _preferences.SetConsent(old.Id, false);
-            }
         }
 
         return ApplyAsync();
@@ -121,22 +105,11 @@ public sealed class RemoteInferenceController : IDisposable
             if (granted)
             {
                 _consent.Grant(provider.Id);
-                if (_preferences is not IRemoteConsentStore)
-                {
-                    _preferences.SetConsent(provider.Id, true);
-                }
             }
             else
             {
                 _consent.Withdraw(provider.Id);
-                if (_preferences is IRemoteConsentStore store)
-                {
-                    _ = store.ForgetConsent(provider.Id);
-                }
-                else
-                {
-                    _preferences.SetConsent(provider.Id, false);
-                }
+                _ = _preferences.SetConsent(provider.Id, false);
             }
         }
 
@@ -227,23 +200,20 @@ public sealed class RemoteInferenceController : IDisposable
 
         try
         {
-            if (_preferences is IRemoteConsentStore store)
+            lock (_consentSync)
             {
-                lock (_consentSync)
+                foreach (var provider in RemoteProvider.All)
                 {
-                    foreach (var provider in RemoteProvider.All)
+                    if (_consent.IsGranted(provider.Id))
                     {
-                        if (_consent.IsGranted(provider.Id))
+                        if (!_preferences.SetConsent(provider.Id, true))
                         {
-                            if (!store.RememberConsent(provider.Id))
-                            {
-                                _diagnostics?.Record("warning", "inference", "a consent could not be stored");
-                            }
+                            _diagnostics?.Record("warning", "inference", "a consent could not be stored");
                         }
-                        else if (_staleConsent.Contains(provider.Id))
-                        {
-                            _ = store.ForgetConsent(provider.Id);
-                        }
+                    }
+                    else if (_staleConsent.Contains(provider.Id))
+                    {
+                        _ = _preferences.SetConsent(provider.Id, false);
                     }
                 }
             }

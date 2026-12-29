@@ -23,23 +23,6 @@ public interface IRemoteProviderClient
     ValueTask TestProviderAsync(string providerId, string commandId);
 }
 
-/// <summary>What the person chose. No secret is kept here: keys are in <see cref="IRemoteKeyStore"/>.</summary>
-public interface IRemoteInferencePreferences
-{
-    /// <summary>The chosen provider's id, or null for none.</summary>
-    string? Choice { get; set; }
-
-    /// <summary>Off until the person turns it on, separately for each provider.</summary>
-    bool IsConsented(string providerId);
-
-    void SetConsent(string providerId, bool granted);
-
-    /// <summary>The model the person typed, or null.</summary>
-    string? Model(string providerId);
-
-    void SetModel(string providerId, string model);
-}
-
 /// <summary>What happened to a remembered consent when it was read at startup.</summary>
 public enum RemoteConsentTake
 {
@@ -49,25 +32,24 @@ public enum RemoteConsentTake
 }
 
 /// <summary>
-/// The remembered consent kept between runs. A grant is consumed at startup before it is used, and written again only on
-/// an orderly shutdown while it is still active.
+/// What the person chose. No secret is kept here: keys are in <see cref="IRemoteKeyStore"/>. A remembered consent is consumed
+/// at startup before it is used, and written again only on an orderly shutdown while it is still active.
 /// </summary>
-public interface IRemoteConsentStore
+public interface IRemoteInferencePreferences
 {
+    /// <summary>The chosen provider's id, or null for none.</summary>
+    string? Choice { get; set; }
+
     /// <summary>Reads a remembered grant and clears it. Failed means it was remembered but the clear could not be written.</summary>
     RemoteConsentTake TakeConsent(string providerId);
 
-    /// <summary>Writes an active grant and verifies it was stored.</summary>
-    bool RememberConsent(string providerId);
+    /// <summary>Writes a grant or withdrawal and verifies the stored value.</summary>
+    bool SetConsent(string providerId, bool granted);
 
-    /// <summary>Clears a grant and verifies it is off.</summary>
-    bool ForgetConsent(string providerId);
-}
+    /// <summary>The model the person typed, or null.</summary>
+    string? Model(string providerId);
 
-/// <summary>A sender whose request consent guard is shared with the controller that owns the person's choices.</summary>
-public interface IRemoteConsentSource
-{
-    RemoteConsentGuard Consent { get; }
+    void SetModel(string providerId, string model);
 }
 
 /// <summary>API keys, in the credential store. A key goes in and is never read back by the app's screens.</summary>
