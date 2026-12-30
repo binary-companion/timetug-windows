@@ -1,5 +1,1 @@
 # OSV-Scanner policy. Suppressed findings must also have an OpenVEX statement in vex.json.
-[[IgnoredVulns]]
-id = "GHSA-rr9w-vmjp-9cg9"
-effectiveUntil = 2027-03-31
-reason = "Pillow is used only by the maintainer-run icon generator (scripts/ci/make-icons.py) on trusted input. It is not installed in CI, the app build or the shipped app. See docs/vex.md and vex.json."

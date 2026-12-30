@@ -29,8 +29,8 @@ dependencies.
   and weekly schedule, and fails on known vulnerabilities. The `sca` job
   restores the solution with temporary NuGet lock files, then scans those lock
   files with the pinned OSV-Scanner release binary (checksum verified).
-- The icon-generation build tool pins Pillow to a fixed version and is scanned
-  by OSV-Scanner with the other pinned requirement files.
+- The icon generator (`scripts/ci/make-icons.py`) uses only the Python standard
+  library and the maintainer's `rsvg-convert`.
 - The release workflow generates a CycloneDX SBOM for each Store package and
   uploads it as a workflow artifact.
 - Dependency changes are reviewed like code changes. Release notes record

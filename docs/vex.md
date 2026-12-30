@@ -1,17 +1,11 @@
 # VEX statements
 
 This project uses OpenVEX for vulnerability exploitability statements. The
-machine-readable document is [`vex.json`](../vex.json).
+machine-readable document is `vex.json` at the repository root.
 
 ## Current statements
 
-As of 2026-12-29 there is one statement in [`vex.json`](../vex.json):
-
-- **GHSA-rr9w-vmjp-9cg9 (Pillow 13.0.0, `not_affected`).** Pillow is used only
-  by the maintainer-run icon generator (`scripts/ci/make-icons.py`) on trusted
-  artwork input. It is not installed in CI, the app build or the shipped app.
-  OSV-Scanner ignores this ID until 2027-03-31 through `osv-scanner.toml`.
-  Recheck the statement before that date or when Pillow changes.
+There are none. Add `vex.json` at the repository root with the first one.
 
 ## Process
 
