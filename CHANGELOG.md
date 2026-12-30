@@ -13,5 +13,5 @@ notes on GitHub releases, when published, repeat the relevant entries.
   the development dry run, and the engine licence notices.
 - Added security and contribution policies, including dependency and static
   analysis policies.
-- Updated the icon-generation Pillow pin to 13.0.0 and recorded the one
-  remaining non-shipped Pillow advisory in the VEX document.
+- Removed Pillow from the icon generator, which clears its advisory
+  (GHSA-rr9w-vmjp-9cg9). The script now needs only Python and `rsvg-convert`.
