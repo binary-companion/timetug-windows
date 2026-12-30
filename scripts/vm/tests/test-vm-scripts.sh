@@ -260,7 +260,7 @@ decoded_has "vm-sync --patch: applies the patch in the VM" "git -C \$repo apply 
 if grep -q '^+three' "$work/patch.in" 2>/dev/null; then pass "vm-sync --patch: carries the tracked change"; else fail "vm-sync --patch: tracked change" "$(cat "$work/patch.in" 2>/dev/null)"; fi
 if grep -q 'untracked-new.txt' "$work/patch.in" 2>/dev/null; then pass "vm-sync --patch: carries the untracked file"; else fail "vm-sync --patch: untracked file" "missing"; fi
 if grep -q 'ignored.txt' "$work/patch.in" 2>/dev/null; then fail "vm-sync --patch: leaves ignored files out" "ignored.txt is in the patch"; else pass "vm-sync --patch: leaves ignored files out"; fi
-if git -C "$repo" status --short | grep -q tracked.txt; then pass "vm-sync --patch: leaves the real index and tree alone"; else fail "vm-sync --patch: real tree" "changed"; fi
+if grep -q tracked.txt <<<"$(git -C "$repo" status --short)"; then pass "vm-sync --patch: leaves the real index and tree alone"; else fail "vm-sync --patch: real tree" "changed"; fi
 if git -C "$repo" diff --cached --quiet; then pass "vm-sync --patch: nothing staged in the real index"; else fail "vm-sync --patch: real index" "staged changes appeared"; fi
 printf -- '-----BEGIN %s-----\nx\n' "RSA PRIVATE KEY" >"$repo/leak.txt"
 expect "vm-sync --patch: refuses a private key" 1 "private key" -- "$sync" --patch
