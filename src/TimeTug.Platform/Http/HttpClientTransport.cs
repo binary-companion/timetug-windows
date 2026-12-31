@@ -7,7 +7,7 @@ namespace TimeTug.Platform.Http;
 
 /// <summary>
 /// The engine's HTTP transport over one shared <see cref="HttpClient"/> (system proxy and certificate store, no cookies,
-/// no cache). 4xx and 5xx are results; a transport failure becomes <see cref="ServiceErrorKind.Network"/>. Failures are
+/// no cache, follows no redirect). 4xx, 5xx and 3xx are results; a transport failure becomes <see cref="ServiceErrorKind.Network"/>. Failures are
 /// logged with the host name only: never a path or query string, which can carry authorization codes.
 /// </summary>
 public sealed class HttpClientTransport : IHttpTransport
@@ -31,9 +31,10 @@ public sealed class HttpClientTransport : IHttpTransport
 
     public static HttpClientTransport CreateDefault(IDiagnostics? diagnostics = null) => new(SharedClient, diagnostics);
 
-    /// <summary>The handler of the shared client: system proxy and certificate store, no cookies.</summary>
+    /// <summary>The handler of the shared client: system proxy and certificate store, no cookies, follows no redirect.</summary>
     public static SocketsHttpHandler CreateHandler() => new()
     {
+        AllowAutoRedirect = false,   // the connectors check every redirect hop themselves; return the 3xx and its Location
         UseCookies = false,
         UseProxy = true,
         DefaultProxyCredentials = CredentialCache.DefaultCredentials,

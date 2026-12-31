@@ -125,6 +125,13 @@ public class HttpClientTransportTests
     }
 
     [Fact]
+    public void The_default_handler_follows_no_redirects()
+    {
+        using var handler = HttpClientTransport.CreateHandler();
+        handler.AllowAutoRedirect.Should().BeFalse();
+    }
+
+    [Fact]
     public void The_default_handler_has_no_cookies_and_the_default_client_is_shared()
     {
         using var handler = HttpClientTransport.CreateHandler();
