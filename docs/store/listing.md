@@ -19,7 +19,7 @@ The wording follows the Mac listing text (the README and the website's home page
 | Minimum Windows | Windows 11 22H2 (build 22621) |
 | Architectures | x64 and ARM64 (one bundle) |
 
-The privacy policy page at that address currently describes the Mac app ("TimeTug is a macOS app", Keychain). The Store requires a policy that covers this app: it must name Windows, say that tokens and passwords are kept in Windows Credential Locker, and keep the rest (what is read, what is stored on the PC, what is removed on uninstall). That is a change to the website (`binary-companion/website` or `timetug`'s `site/`) and the owner's to approve; it is a phase 9 item and a blocker for submission.
+The privacy policy page at that address covers both the Mac and Windows apps (effective December 30, 2026). It names Windows, says that sign-in tokens and passwords are kept in Windows Credential Locker, and covers what is read, what is stored on the PC, what is removed on uninstall, and the Credential Locker entries that stay until the accounts are disconnected. Re-check the page against the app before submitting (phase 9).
 
 ## Short description (100 characters at most)
 
