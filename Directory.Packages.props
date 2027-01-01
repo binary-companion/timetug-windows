@@ -18,7 +18,7 @@
     <PackageVersion Include="Microsoft.WindowsAppSDK" Version="2.7.2" />
     <!-- The Foundation component Microsoft.WindowsAppSDK 2.7.0 depends on (AppNotificationManager), referenced alone by TimeTug.Platform. -->
     <PackageVersion Include="Microsoft.WindowsAppSDK.Foundation" Version="2.7.0" />
-    <PackageVersion Include="Microsoft.WindowsAppSDK.InteractiveExperiences" Version="2.7.0" />
+    <PackageVersion Include="Microsoft.WindowsAppSDK.InteractiveExperiences" Version="2.7.2" />
     <!-- Satisfies the Windows App SDK build targets in the Platform test project (an executable that references the Foundation component). Same version the metapackage requires. -->
     <PackageVersion Include="Microsoft.WindowsAppSDK.Runtime" Version="2.7.0" />
     <PackageVersion Include="Microsoft.Windows.SDK.BuildTools" Version="10.0.28000.3231" />
