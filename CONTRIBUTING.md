@@ -30,7 +30,11 @@ git commit --signoff
 ```
 
 All non-merge commits in a pull request are checked by `.github/workflows/dco.yml`.
-A commit without a matching sign-off fails the `DCO` check. See the
+A commit without a matching sign-off fails the `DCO` check. Do not add a sign-off
+for another person. For Dependabot pull requests the check also accepts
+Dependabot's fixed `Signed-off-by: dependabot[bot] <support@github.com>` line, but
+only when GitHub verifies the commit as GitHub-signed and attributed to the
+official Dependabot account. See the
 [Developer Certificate of Origin](https://developercertificate.org/) for the full
 assertion.
 
