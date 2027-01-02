@@ -31,13 +31,13 @@ public sealed partial class SharingQuestionView : UserControl
         Promise.Text = string.Join(' ', text.GetString("Telemetry_Never"), text.GetString("Telemetry_Retention"), text.GetString("Telemetry_ChangeLater"));
         PolicyLink.Content = text.GetString("Telemetry_PrivacyPolicy");
         AutomationProperties.SetName(PolicyLink, text.GetString("Telemetry_PrivacyPolicy"));
-        Name(SummariesSwitch, SummariesTitle, SummariesDetail);
-        Name(CrashReportsSwitch, CrashReportsTitle, CrashReportsDetail);
+        Describe(SummariesSwitch, SummariesTitle, SummariesDetail);
+        Describe(CrashReportsSwitch, CrashReportsTitle, CrashReportsDetail);
     }
 
     internal void FocusFirst() => SummariesSwitch.Focus(FocusState.Programmatic);
 
-    private static void Name(ToggleSwitch control, TextBlock title, TextBlock detail)
+    private static void Describe(ToggleSwitch control, TextBlock title, TextBlock detail)
     {
         AutomationProperties.SetName(control, title.Text);
         AutomationProperties.SetHelpText(control, detail.Text);
