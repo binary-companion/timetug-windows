@@ -49,8 +49,6 @@
   <data name="TaskbarGuide.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>Guide. In Windows Settings, open Personalization, then Taskbar, open Other system tray icons and turn TimeTug on.</value></data>
   <data name="HandyTitle.Text" xml:space="preserve"><value>Keep TimeTug handy</value><comment>Heading of the last screen of the first-run window, above the start-at-sign-in checkbox and the taskbar suggestion.</comment></data>
   <data name="HandySubtitle.Text" xml:space="preserve"><value>Two small things so TimeTug is ready, and in sight, when your next meeting starts.</value><comment>Line under the heading of the last screen of the first-run window.</comment></data>
-  <data name="Done.Content" xml:space="preserve"><value>Done</value></data>
-  <data name="Done.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>Done</value></data>
   <data name="CredentialDialog.PrimaryButtonText" xml:space="preserve"><value>Sign in</value></data>
   <data name="CredentialDialog.CloseButtonText" xml:space="preserve"><value>Cancel</value></data>
   <data name="CredentialDialogTitle" xml:space="preserve"><value>Sign in</value></data>
@@ -521,4 +519,43 @@
   <data name="Accounts_AddAutomation" xml:space="preserve"><value>Add account</value><comment>Name of the '+' button below the accounts list, read by a screen reader. Pressing it opens a menu of the kinds of account that can be added.</comment></data>
   <data name="Accounts_ListAutomation" xml:space="preserve"><value>Connected accounts</value><comment>Name of the accounts list, read by a screen reader.</comment></data>
   <data name="Accounts_RemovedAnnouncement" xml:space="preserve"><value>{0} removed</value><comment>Announced by a screen reader after an account was removed. '{0}' is the account's name.</comment></data>
+  <data name="SettingsPane_Privacy" xml:space="preserve"><value>Privacy</value><comment>Title of the Settings pane about sharing telemetry.</comment></data>
+  <data name="SettingsText_share-summaries" xml:space="preserve"><value>Share a weekly summary</value></data>
+  <data name="SettingsKeywords_share-summaries" xml:space="preserve"><value>privacy;telemetry;analytics;usage;statistics;anonymous;data</value><comment>Words that also find this setting, separated by semicolons.</comment></data>
+  <data name="SettingsText_share-crash-reports" xml:space="preserve"><value>Share crash reports</value></data>
+  <data name="SettingsKeywords_share-crash-reports" xml:space="preserve"><value>privacy;telemetry;crash;crashes;diagnostics;anonymous;data</value><comment>Words that also find this setting, separated by semicolons.</comment></data>
+  <data name="SettingsText_telemetry-data" xml:space="preserve"><value>Telemetry data</value></data>
+  <data name="SettingsKeywords_telemetry-data" xml:space="preserve"><value>privacy;export;delete;data;what is sent</value><comment>Words that also find this setting, separated by semicolons.</comment></data>
+  <data name="Telemetry_Question" xml:space="preserve"><value>Help improve TimeTug?</value><comment>Heading of the question whether TimeTug may share anonymous information.</comment></data>
+  <data name="Telemetry_Introduction" xml:space="preserve"><value>TimeTug can send anonymous information to its developer. Nothing is sent unless you turn it on.</value></data>
+  <data name="Telemetry_SummariesDetail" xml:space="preserve"><value>Rough counts, such as how many takeovers you saw, the kinds of calendar account you use, and which features you used.</value></data>
+  <data name="Telemetry_CrashReportsDetail" xml:space="preserve"><value>Where in TimeTug’s code a crash happened, with the versions of TimeTug and Windows.</value></data>
+  <data name="Telemetry_Never" xml:space="preserve"><value>Never included: event titles, calendar names, email addresses or who you meet.</value></data>
+  <data name="Telemetry_Retention" xml:space="preserve"><value>Crash reports are deleted within 90 days, and summaries are kept no greater than two years.</value></data>
+  <data name="Telemetry_ChangeLater" xml:space="preserve"><value>You can change this at any time in Settings › Privacy.</value><comment>'Settings' and 'Privacy' are the titles of the window and the pane.</comment></data>
+  <data name="Telemetry_PrivacyPolicy" xml:space="preserve"><value>Privacy policy</value><comment>Link to the privacy policy on the website.</comment></data>
+  <data name="Telemetry_Continue" xml:space="preserve"><value>Continue</value><comment>Button that answers the question whether TimeTug may share.</comment></data>
+  <data name="Telemetry_SectionSharing" xml:space="preserve"><value>Sharing</value><comment>Heading in Settings, Privacy.</comment></data>
+  <data name="Telemetry_SectionOnDevice" xml:space="preserve"><value>On this PC</value><comment>Heading in Settings, Privacy.</comment></data>
+  <data name="Telemetry_OnDevice" xml:space="preserve"><value>TimeTug keeps these facts on this PC, also when sharing is off. You can look at them, export them or delete them.</value></data>
+  <data name="Telemetry_ShowPreview" xml:space="preserve"><value>Show what would be sent…</value></data>
+  <data name="Telemetry_Export" xml:space="preserve"><value>Export…</value></data>
+  <data name="Telemetry_Delete" xml:space="preserve"><value>Delete telemetry data…</value></data>
+  <data name="Telemetry_DeleteQuestion" xml:space="preserve"><value>Delete all telemetry data on this PC?</value></data>
+  <data name="Telemetry_DeleteDetail" xml:space="preserve"><value>This includes reports that are waiting to be sent. Reports that were already sent cannot be found again, because they do not say who sent them.</value></data>
+  <data name="Telemetry_DeleteConfirm" xml:space="preserve"><value>Delete</value></data>
+  <data name="Telemetry_Cancel" xml:space="preserve"><value>Cancel</value></data>
+  <data name="Telemetry_PreviewTitle" xml:space="preserve"><value>What would be sent</value></data>
+  <data name="Telemetry_Close" xml:space="preserve"><value>Close</value></data>
+  <data name="Telemetry_ExportFileName" xml:space="preserve"><value>TimeTug telemetry</value><comment>Suggested name of the exported file, without its extension.</comment></data>
+  <data name="Telemetry_ExportFileType" xml:space="preserve"><value>JSON file</value><comment>The kind of file in the save dialog.</comment></data>
+  <data name="Telemetry_WaitingHeading" xml:space="preserve"><value>Waiting to be sent</value></data>
+  <data name="Telemetry_NothingWaiting" xml:space="preserve"><value>Nothing</value><comment>Shown under 'Waiting to be sent'.</comment></data>
+  <data name="Telemetry_ThisWeekHeading" xml:space="preserve"><value>This week so far</value></data>
+  <data name="Telemetry_Unavailable" xml:space="preserve"><value>Telemetry data is not available. Another copy of TimeTug may be using it.</value></data>
+  <data name="Telemetry_Exported" xml:space="preserve"><value>Exported.</value></data>
+  <data name="Telemetry_ExportFailed" xml:space="preserve"><value>The file could not be written.</value></data>
+  <data name="Telemetry_Deleted" xml:space="preserve"><value>Deleted.</value></data>
+  <data name="Telemetry_DeletionPending" xml:space="preserve"><value>Some files could not be deleted yet. TimeTug will try again.</value></data>
+  <data name="Welcome_Done" xml:space="preserve"><value>Done</value><comment>Button on the last screen of the first-run window.</comment></data>
 </root>

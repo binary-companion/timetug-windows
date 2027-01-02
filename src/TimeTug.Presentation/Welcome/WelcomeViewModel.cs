@@ -6,6 +6,7 @@ using TimeTug.Presentation.Abstractions;
 using TimeTug.Presentation.Accounts;
 using TimeTug.Presentation.Engine;
 using TimeTug.Presentation.Settings;
+using TimeTug.Presentation.Telemetry;
 
 namespace TimeTug.Presentation.Welcome;
 
@@ -22,11 +23,14 @@ public enum WelcomeStep
 
     /// <summary>"Keep TimeTug handy": start at sign-in and the taskbar card, with Done. Nothing for either runs before this step is shown.</summary>
     Handy,
+
+    /// <summary>"Help improve TimeTug?": whether TimeTug may share, with Done. Only for someone who was never asked.</summary>
+    Sharing,
 }
 
 /// <summary>
 /// The first-run window, four steps: Welcome, Connect your calendars, You're connected (choose which calendars tug), Keep TimeTug handy (start at sign-in, the taskbar).
-/// Every choice is saved as it is made, so closing the window at any step loses nothing. Never shown when accounts exist.
+/// Someone who was never asked whether TimeTug may share gets a fifth, Help improve TimeTug?. Every choice is saved as it is made, so closing the window at any step loses nothing. Never shown when accounts exist.
 /// </summary>
 public sealed class WelcomeViewModel : ObservableObject, IDisposable
 {
@@ -48,14 +52,16 @@ public sealed class WelcomeViewModel : ObservableObject, IDisposable
     /// The Calendars pane's model (built with <c>showAccountProblems</c>), for the list on the "You're connected" step; the window owns it and disposes it.
     /// Without one that step lists no calendars.
     /// </param>
+    /// <param name="telemetry">The sharing choices. Without them, or when the person answered before, the window ends with "Keep TimeTug handy".</param>
     public WelcomeViewModel(
         IEngineClient engine, IUiDispatcher ui, ILocalizer text, TimeProvider? clock = null, Action? openAccountsPane = null,
-        LaunchAtLoginViewModel? launchAtLogin = null, TaskbarSettingsViewModel? taskbar = null, CalendarsViewModel? calendars = null)
+        LaunchAtLoginViewModel? launchAtLogin = null, TaskbarSettingsViewModel? taskbar = null, CalendarsViewModel? calendars = null, TelemetryModel? telemetry = null)
     {
         _openAccountsPane = openAccountsPane;
         LaunchAtLogin = launchAtLogin;
         Taskbar = taskbar;
         Calendars = calendars;
+        Sharing = telemetry is { NeedsAnswer: true } ? new SharingQuestion(telemetry) : null;
         Accounts = new AccountsViewModel(engine, ui, text, clock) { ShowWindowsOfferRow = true };
         Accounts.Connected += (_, _) => OnAccountConnected();
         Accounts.PropertyChanged += OnAccountsChanged;
@@ -64,7 +70,7 @@ public sealed class WelcomeViewModel : ObservableObject, IDisposable
         ContinueCommand = new AsyncRelayCommand(ContinueAsync, () => CanContinue);
         AddAnotherCommand = new RelayCommand(AddAnother);
         ConnectedContinueCommand = new RelayCommand(ConnectedContinue, () => Step == WelcomeStep.Connected);
-        DoneCommand = new RelayCommand(Done);
+        DoneCommand = new RelayCommand(FinishStep);
         SkipCommand = new AsyncRelayCommand(SkipAsync);
     }
 
@@ -81,6 +87,9 @@ public sealed class WelcomeViewModel : ObservableObject, IDisposable
 
     /// <summary>"Show TimeTug in the taskbar" on the last step; null when the app gives none.</summary>
     public TaskbarSettingsViewModel? Taskbar { get; }
+
+    /// <summary>The sharing question of the last step; null when it is not asked.</summary>
+    public SharingQuestion? Sharing { get; }
 
     /// <summary>The button is on screen: the app gave a model for it.</summary>
     public bool ShowTaskbarButton => Taskbar is not null;
@@ -102,6 +111,9 @@ public sealed class WelcomeViewModel : ObservableObject, IDisposable
                 OnPropertyChanged(nameof(IsConnectedStep));
                 OnPropertyChanged(nameof(IsIntroStep));
                 OnPropertyChanged(nameof(IsHandyStep));
+                OnPropertyChanged(nameof(IsSharingStep));
+                OnPropertyChanged(nameof(ShowDone));
+                OnPropertyChanged(nameof(DoneText));
                 GetStartedCommand.NotifyCanExecuteChanged();
                 ConnectedContinueCommand.NotifyCanExecuteChanged();
                 RefreshContinue();
@@ -122,6 +134,14 @@ public sealed class WelcomeViewModel : ObservableObject, IDisposable
     public bool IsIntroStep => Step == WelcomeStep.Intro;
 
     public bool IsHandyStep => Step == WelcomeStep.Handy;
+
+    public bool IsSharingStep => Step == WelcomeStep.Sharing;
+
+    /// <summary>The button of the last two steps is on screen.</summary>
+    public bool ShowDone => IsHandyStep || IsSharingStep;
+
+    /// <summary>"Done", or "Continue" while the sharing question is still to come.</summary>
+    public string DoneText => Accounts.Text(IsHandyStep && Sharing is not null ? "Welcome_ConnectedContinue" : "Welcome_Done");
 
     public string GetStartedText => Accounts.Text("Welcome_GetStarted");
 
@@ -159,7 +179,7 @@ public sealed class WelcomeViewModel : ObservableObject, IDisposable
     /// <summary>"Continue" on the "You're connected" step: on to "Keep TimeTug handy". The calendar choices are saved already.</summary>
     public IRelayCommand ConnectedContinueCommand { get; }
 
-    /// <summary>"Done" on the last step.</summary>
+    /// <summary>The button of the last two steps: on to the sharing question, or keeps its answer and closes.</summary>
     public IRelayCommand DoneCommand { get; }
 
     public IAsyncRelayCommand SkipCommand { get; }
@@ -248,6 +268,31 @@ public sealed class WelcomeViewModel : ObservableObject, IDisposable
     public Task TestTugAsync() => Accounts.TestTugAsync();
 
     public void Done() => CloseRequested?.Invoke(this, EventArgs.Empty);
+
+    /// <summary>The person closed the window with its own button. On the sharing step that means no; before it the question stays open.</summary>
+    public void OnClosedByPerson()
+    {
+        if (IsSharingStep)
+        {
+            Sharing?.Decline();
+        }
+    }
+
+    private void FinishStep()
+    {
+        if (IsHandyStep && Sharing is not null)
+        {
+            Step = WelcomeStep.Sharing;
+            return;
+        }
+
+        if (IsSharingStep)
+        {
+            Sharing?.Confirm();
+        }
+
+        Done();
+    }
 
     private void ConnectedContinue()
     {

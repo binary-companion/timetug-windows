@@ -41,6 +41,7 @@ Each feature keeps its rule/state code in Presentation, its Windows implementati
 | Tray, icon and jump list | `Tray/` (`TrayViewModel`, `TrayIconPlan`, `TextCut`), `JumpList/` | `Tray/` (renderer, ticker, anchor), `JumpList/WindowsJumpListPlatform` | `Tray/`, `JumpList/` |
 | Settings | `Settings/` (`SettingsShellViewModel`, pane view models including `EngineSettingsPaneViewModel`, `SettingsClient`, `SettingsHost`, `SettingsSearch`, stores) | `Settings/` (presentation and inference stores), `Hotkey/`, `OsState/` | `Settings/` pages, `Controls/`, `Services/UiHandler` |
 | Chip and appearance | `Chip/`, `Settings/AppearanceResolver`, `Theming/` (`CalendarSwatch`, `NativeMenuTheme`) | `Chip/ChipWindowChrome`, `Native/WindowChrome`, `Tray/UxThemeNativeMenuTheme` | `Chip/`, `Theming/` |
+| Telemetry and crash capture | `Telemetry/` (`TelemetryModel`, `SharingQuestion`, `SharingPrompt`, `TelemetryBuild`) | `Telemetry/` (`CrashCapture`, `SessionEndNoter`), `Settings/LocalSettingsTelemetryChoicesStore` | `Settings/PrivacyPage`, `Controls/SharingQuestionView`, `Views/SharingWindow`, `Services/GuardedDispatcherQueue` |
 | Diagnostics and remote inference | `Diagnostics/`, `Inference/` | `Diagnostics/`, `Inference/` | `Settings/` pages and composition |
 | OS state and startup | `Abstractions/`, `Startup/` (`AppRuntime`, `BuildFlavour`, `QuitSequence`, `OAuthIdProvider`) | `OsState/`, `Startup/`, `Http/`, `Instance/`, `Clipboard/` | `Composition/`, `Services/` |
 

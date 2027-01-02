@@ -36,7 +36,7 @@ public sealed class AccountFormService(DispatcherQueue queue, ILocalizer text, I
         try
         {
             var result = new TaskCompletionSource<IReadOnlyDictionary<string, string>?>(TaskCreationOptions.RunContinuationsAsynchronously);
-            if (!queue.TryEnqueue(() => _ = RunAsync(request, result, cancellationToken)))
+            if (!queue.TryRun(() => _ = RunAsync(request, result, cancellationToken)))
             {
                 return null;
             }
@@ -72,7 +72,7 @@ public sealed class AccountFormService(DispatcherQueue queue, ILocalizer text, I
             var dialog = new CredentialFormDialog(request, text) { XamlRoot = root };
             Theming.ThemeService.Match(dialog, root);
             var shown = dialog.ShowAsync().AsTask();
-            using var registration = cancellationToken.Register(() => queue.TryEnqueue(dialog.Hide));
+            using var registration = cancellationToken.Register(() => queue.TryRun(dialog.Hide));
             var outcome = await shown;
             if (cancellationToken.IsCancellationRequested)
             {

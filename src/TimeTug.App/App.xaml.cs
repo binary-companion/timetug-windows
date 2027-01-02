@@ -1,7 +1,10 @@
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
+using TimeTug.App.Composition;
+using TimeTug.Platform;
 using TimeTug.Platform.Diagnostics;
 using TimeTug.Platform.Instance;
+using TimeTug.Platform.Telemetry;
 using TimeTug.Presentation.Startup;
 
 namespace TimeTug.App;
@@ -15,9 +18,19 @@ public partial class App : Application
 
     public App()
     {
+        // First of all, so that a crash while starting is captured too. It needs no engine.
+        var crashes = CrashCapture.For(EngineStartup.TelemetryBuildFor(EngineStartup.DefaultDataDirectory()));
+        CrashCapture.Current = crashes;
+        AppDomain.CurrentDomain.UnhandledException += (_, e) => crashes.Capture(e.ExceptionObject as Exception);
+        if (SynchronizationContext.Current is { } context)
+        {
+            SynchronizationContext.SetSynchronizationContext(crashes.Guard(context));
+        }
+
         InitializeComponent();
         UnhandledException += (_, e) =>
         {
+            crashes.Capture(e.Exception);
             // The type only: a message could carry calendar content.
             FanOutDiagnostics.CreateDefault().Record("error", "app", "unhandled exception " + e.Exception?.GetType().Name);
         };

@@ -1,11 +1,12 @@
 using TimeTug.Presentation.Abstractions;
 using TimeTug.Presentation.Inference;
+using TimeTug.Presentation.Telemetry;
 using Pkg = global::TimeTug.Engine;
 
 namespace TimeTug.Presentation.Engine;
 
 /// <summary>Wraps the package's engine: streams in, observables out, commands through. It interprets no rules.</summary>
-public sealed class EngineClient : IEngineClient, IRemoteProviderClient, IAsyncDisposable
+public sealed class EngineClient : IEngineClient, IRemoteProviderClient, ITelemetryClient, IAsyncDisposable
 {
     private readonly Pkg.IEngine _engine;
     private readonly IDiagnostics? _diagnostics;
@@ -16,6 +17,7 @@ public sealed class EngineClient : IEngineClient, IRemoteProviderClient, IAsyncD
     private readonly Subject<EngineDiagnosticInfo> _engineDiagnostics;
     private readonly Subject<ProviderTestResult> _providerTests;
     private readonly CancellationTokenSource _stop = new();
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, TaskCompletionSource<Pkg.EngineEvent?>> _telemetry = new();
     private Task _pumps = Task.CompletedTask;
     private int _started;
     private int _disposed;
@@ -135,12 +137,89 @@ public sealed class EngineClient : IEngineClient, IRemoteProviderClient, IAsyncD
 
     public ValueTask TestProviderAsync(string providerId, string commandId) => _engine.SendAsync(new Pkg.EngineCommand.TestProvider(providerId), commandId);
 
+    Task<TelemetryOutcome> ITelemetryClient.SetConsentAsync(TelemetryChoices choices)
+    {
+        ArgumentNullException.ThrowIfNull(choices);
+        return OutcomeAsync(new Pkg.EngineCommand.SetTelemetryConsent(choices.Summaries, choices.CrashReports));
+    }
+
+    async Task<TelemetryPreviewInfo?> ITelemetryClient.PreviewAsync() =>
+        await AskAsync(new Pkg.EngineCommand.PreviewTelemetry()).ConfigureAwait(false) is Pkg.EngineEvent.TelemetryPreview { Error: null } preview
+            ? new TelemetryPreviewInfo(preview.Waiting, preview.CurrentWeekSoFar) : null;
+
+    Task<TelemetryOutcome> ITelemetryClient.ExportAsync(string path) => OutcomeAsync(new Pkg.EngineCommand.ExportTelemetry(path));
+
+    Task<TelemetryOutcome> ITelemetryClient.DeleteAsync() => OutcomeAsync(new Pkg.EngineCommand.DeleteTelemetry());
+
+    Task<TelemetryOutcome> ITelemetryClient.NoteCleanExitAsync() => OutcomeAsync(new Pkg.EngineCommand.NoteCleanExit());
+
+    async Task ITelemetryClient.RecordUiActionAsync(string key)
+    {
+        try
+        {
+            await _engine.SendAsync(new Pkg.EngineCommand.RecordUiAction(key)).ConfigureAwait(false);
+        }
+        catch (Exception e) when (e is not OutOfMemoryException)
+        {
+            // The engine is gone; a count that is missing harms nobody.
+        }
+    }
+
+    private async Task<TelemetryOutcome> OutcomeAsync(Pkg.EngineCommand command) => await AskAsync(command).ConfigureAwait(false) switch
+    {
+        Pkg.EngineEvent.TelemetryResult { Error: null } => TelemetryOutcome.Done,
+        Pkg.EngineEvent.TelemetryResult { Error: "pending" } => TelemetryOutcome.Pending,
+        Pkg.EngineEvent.TelemetryResult { Error: "unavailable" } or null => TelemetryOutcome.Unavailable,
+        _ => TelemetryOutcome.Failed,
+    };
+
+    /// <summary>Sends a telemetry command and waits for the event with its id; null when the engine is gone.</summary>
+    private async Task<Pkg.EngineEvent?> AskAsync(Pkg.EngineCommand command)
+    {
+        var id = "telemetry-" + Guid.NewGuid().ToString("N");
+        var answer = new TaskCompletionSource<Pkg.EngineEvent?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        _telemetry[id] = answer;
+        try
+        {
+            // Added first, then checked: a dispose at the same moment either sees this entry or is seen here.
+            if (Volatile.Read(ref _disposed) == 1)
+            {
+                return null;
+            }
+
+            await _engine.SendAsync(command, id).ConfigureAwait(false);
+            return await answer.Task.ConfigureAwait(false);
+        }
+        catch (Exception e) when (e is not OutOfMemoryException)
+        {
+            _diagnostics?.Record("warning", "engine-client", $"a telemetry command was not accepted ({e.GetType().Name})");
+            return null;
+        }
+        finally
+        {
+            _telemetry.TryRemove(id, out _);
+        }
+    }
+
+    private void Answer(string? id, Pkg.EngineEvent answer)
+    {
+        if (id is not null && _telemetry.TryGetValue(id, out var waiting))
+        {
+            waiting.TrySetResult(answer);
+        }
+    }
+
     public async ValueTask DisposeAsync()
     {
         // A container that registers the client under two types disposes it twice.
         if (Interlocked.Exchange(ref _disposed, 1) == 1)
         {
             return;
+        }
+
+        foreach (var waiting in _telemetry.Values)
+        {
+            waiting.TrySetResult(null);
         }
 
         await _stop.CancelAsync().ConfigureAwait(false);
@@ -161,6 +240,12 @@ public sealed class EngineClient : IEngineClient, IRemoteProviderClient, IAsyncD
                 break;
             case Pkg.EngineEvent.ProviderTested tested:
                 _providerTests.OnNext(new ProviderTestResult(tested.ProviderID, tested.Outcome));
+                break;
+            case Pkg.EngineEvent.TelemetryResult result:
+                Answer(result.CommandId, result);
+                break;
+            case Pkg.EngineEvent.TelemetryPreview preview:
+                Answer(preview.CommandId, preview);
                 break;
             case Pkg.EngineEvent.Diagnostic diagnostic:
                 var info = new EngineDiagnosticInfo(diagnostic.Info.Level, diagnostic.Info.Category, diagnostic.Info.Message) { CommandId = diagnostic.Info.CommandId };

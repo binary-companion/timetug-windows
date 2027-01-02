@@ -21,6 +21,7 @@ using TimeTug.Platform.JumpList;
 using TimeTug.Platform.OsState;
 using TimeTug.Platform.Settings;
 using TimeTug.Platform.Startup;
+using TimeTug.Platform.Telemetry;
 using TimeTug.Platform.Tray;
 using TimeTug.Platform.Tug;
 using TimeTug.Presentation.Abstractions;
@@ -33,6 +34,7 @@ using TimeTug.Presentation.Inference;
 using TimeTug.Presentation.JumpList;
 using TimeTug.Presentation.Settings;
 using TimeTug.Presentation.Startup;
+using TimeTug.Presentation.Telemetry;
 using TimeTug.Presentation.Tug;
 using TimeTug.Presentation.Welcome;
 using Pkg = TimeTug.Engine;
@@ -94,10 +96,20 @@ internal static class AppComposition
                 Testing = startup.Testing,
                 TestClockStart = startup.TestClockStart,
                 Host = sp.GetRequiredService<IEngineHost>(),
+                Telemetry = EngineStartup.TelemetryBuildFor(startup.DataDirectory).Options(sp.GetRequiredService<ITelemetryChoicesStore>().Load()),
             });
         });
         services.AddSingleton(sp => new EngineClient(sp.GetRequiredService<Pkg.IEngine>(), sp.GetRequiredService<IDiagnostics>(), sp.GetRequiredService<ILocalizer>()));
         services.AddSingleton<IEngineClient>(sp => sp.GetRequiredService<EngineClient>());
+
+        // ---- telemetry: the person's answers, the data on this PC and the clean exit when the session ends ---------------------
+        services.AddSingleton<ITelemetryChoicesStore>(sp => LocalSettingsTelemetryChoicesStore.ForCurrentPackage(sp.GetRequiredService<IDiagnostics>()));
+        // A self-test replaces the engine client with a scripted one that has no telemetry.
+        services.AddSingleton(sp => new TelemetryModel(
+            sp.GetRequiredService<IEngineClient>() as ITelemetryClient ?? UnavailableTelemetryClient.Instance,
+            sp.GetRequiredService<ITelemetryChoicesStore>(), sp.GetRequiredService<ILocalizer>()));
+        services.AddSingleton(sp => new SessionEndNoter(
+            sp.GetRequiredService<IWindowMessageSource>(), sp.GetRequiredService<TelemetryModel>().NoteCleanExitAsync));
 
         // ---- an external AI service for duplicate meetings (the person's choice, key and consent) ----------------------------
         services.AddSingleton<IRemoteProviderClient>(sp => (IRemoteProviderClient)sp.GetRequiredService<IEngineClient>());
@@ -245,7 +257,8 @@ internal static class AppComposition
                 sp.GetRequiredService<TaskbarSettingsViewModel>()),
             appearance: () => new AppearanceViewModel(
                 sp.GetRequiredService<IPresentationSettingsStore>(), sp.GetRequiredService<IUiSettings>(), sp.GetRequiredService<IUiDispatcher>(),
-                sp.GetRequiredService<ILocalizer>())));
+                sp.GetRequiredService<ILocalizer>()),
+            telemetry: sp.GetRequiredService<TelemetryModel>()));
         // The person's theme, applied to the Settings and welcome windows while they are open (the flyout takes it from its host's look).
         services.AddSingleton(sp => new ThemeService(
             sp.GetRequiredService<IPresentationSettingsStore>(), sp.GetRequiredService<IUiSettings>(), sp.GetRequiredService<IUiDispatcher>()));
@@ -258,9 +271,13 @@ internal static class AppComposition
         services.AddSingleton<ISettingsWindowFactory>(sp => sp.GetRequiredService<SettingsWindowFactory>());
         services.AddSingleton(sp => new SettingsHost(
             sp.GetRequiredService<ISettingsWindowFactory>(),
-            () => new SettingsShellViewModel(
-                sp.GetRequiredService<IEngineClient>(), sp.GetRequiredService<SettingsText>(), sp.GetRequiredService<IUiSettings>(),
-                sp.GetRequiredService<IUiDispatcher>(), sp.GetRequiredService<TimeProvider>()),
+            () =>
+            {
+                sp.GetRequiredService<TelemetryModel>().NoteSettingsOpened();
+                return new SettingsShellViewModel(
+                    sp.GetRequiredService<IEngineClient>(), sp.GetRequiredService<SettingsText>(), sp.GetRequiredService<IUiSettings>(),
+                    sp.GetRequiredService<IUiDispatcher>(), sp.GetRequiredService<TimeProvider>());
+            },
             sp.GetRequiredService<IUiDispatcher>(), sp.GetRequiredService<IDiagnostics>()));
         services.AddSingleton(sp => new TugWindowHost(
             sp.GetRequiredService<TugController>(), sp.GetRequiredService<IUiDispatcher>(), sp.GetRequiredService<IUiSettings>(),

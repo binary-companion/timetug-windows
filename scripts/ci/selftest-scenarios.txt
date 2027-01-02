@@ -35,6 +35,7 @@ settings-shell           8  180  selftest
 settings-tugrules        4  180  selftest
 settings-calendars       7  210  selftest
 settings-ai              2  150  selftest
+settings-privacy         2  150  selftest
 settings-accounts        6  240  selftest
 settings-general         13  240  selftest
 settings-appearance      14  240  selftest

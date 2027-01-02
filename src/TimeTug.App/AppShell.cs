@@ -12,6 +12,7 @@ using TimeTug.Platform.Broker;
 using TimeTug.Platform.Flyout;
 using TimeTug.Platform.Hotkey;
 using TimeTug.Platform.Instance;
+using TimeTug.Platform.Telemetry;
 using TimeTug.Platform.Tray;
 using TimeTug.Presentation.Abstractions;
 using TimeTug.Presentation.Accounts;
@@ -21,6 +22,7 @@ using TimeTug.Presentation.Flyout;
 using TimeTug.Presentation.JumpList;
 using TimeTug.Presentation.Settings;
 using TimeTug.Presentation.Startup;
+using TimeTug.Presentation.Telemetry;
 using TimeTug.Presentation.Theming;
 using TimeTug.Presentation.Tray;
 using TimeTug.Presentation.Tug;
@@ -54,6 +56,8 @@ internal sealed class AppShell
     private Window? _anchor;
     private Window? _failure;
     private WelcomeWindow? _welcome;
+    private SharingWindow? _sharing;
+    private SharingPrompt? _sharingPrompt;
     private TrayViewModel? _trayModel;
     private TrayIconService? _tray;
     private NativeMenuThemeFollower? _menuTheme;
@@ -125,6 +129,8 @@ internal sealed class AppShell
             _flyoutHost.SettingsRequested += OpenSettings;
             // "Open Accounts" on a problem row: the Accounts pane, with that account tinted.
             _flyoutHost.AccountsRequested += OpenAccounts;
+            _flyoutHost.OpenChanged += OnFlyoutOpenChanged;
+            Services.GetRequiredService<SessionEndNoter>();
             _flyout = new FlyoutComposition(
                 _instance, Services.GetRequiredService<HotkeyService>(), _flyoutHost, Services.GetRequiredService<ITugPresence>(),
                 Services.GetRequiredService<IUiDispatcher>(), _diagnostics, Services.GetRequiredService<JumpActionHandler>());
@@ -149,6 +155,12 @@ internal sealed class AppShell
             if (showWelcome)
             {
                 ShowWelcome();
+            }
+            else if (AsksAboutSharing)
+            {
+                _sharingPrompt = new SharingPrompt(
+                    Services.GetRequiredService<TelemetryModel>(), Services.GetRequiredService<ITugPresence>(), Services.GetRequiredService<IUiDispatcher>(), ShowSharing);
+                _sharingPrompt.Start();
             }
         }
         catch (Exception e) when (e is not OperationCanceledException)
@@ -215,10 +227,31 @@ internal sealed class AppShell
             Services.GetRequiredService<TaskbarSettingsViewModel>(),
             Services.GetRequiredService<IUiSettings>(),
             // "You're connected" lists the calendars like Settings > Calendars and saves each choice through the same client.
-            Services.GetRequiredService<ISettingsClient>());
+            Services.GetRequiredService<ISettingsClient>(),
+            AsksAboutSharing ? Services.GetRequiredService<TelemetryModel>() : null);
         window.Closed += (_, _) => _welcome = null;
         _welcome = window;
         window.Activate();
+    }
+
+    /// <summary>The self-test drives the shell without an instance; the question would cover what its scenarios look at, and has one of its own.</summary>
+    private bool AsksAboutSharing => _instance is not null;
+
+    private void ShowSharing()
+    {
+        var window = new SharingWindow(
+            new SharingQuestion(Services.GetRequiredService<TelemetryModel>()), Services.GetRequiredService<ILocalizer>(), Services.GetRequiredService<ThemeService>());
+        window.Closed += (_, _) => _sharing = null;
+        _sharing = window;
+        window.Activate();
+    }
+
+    private void OnFlyoutOpenChanged()
+    {
+        if (_flyoutHost is { IsOpen: true })
+        {
+            Services.GetRequiredService<TelemetryModel>().NoteFlyoutOpened();
+        }
     }
 
     /// <summary>Quits in the order <see cref="QuitSequence"/> describes, then exits the app.</summary>
@@ -241,6 +274,8 @@ internal sealed class AppShell
     private void CloseFlyout()
     {
         // The chip goes first: it is the thing on screen that opens the flyout from outside the tray.
+        _sharingPrompt?.Dispose();
+        _sharing?.Close();
         _chip?.Dispose();
         _chip = null;
         _flyout?.Retire();
@@ -249,6 +284,7 @@ internal sealed class AppShell
         {
             flyout.SettingsRequested -= OpenSettings;
             flyout.AccountsRequested -= OpenAccounts;
+            flyout.OpenChanged -= OnFlyoutOpenChanged;
         }
 
         _settingsHost?.Dispose();

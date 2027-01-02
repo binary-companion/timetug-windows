@@ -11,7 +11,7 @@ using Windows.Graphics;
 namespace TimeTug.App.Settings;
 
 /// <summary>
-/// The Settings window: Mica behind a navigation view with the five panes and a search box. It holds no settings logic. Which pane is open
+/// The Settings window: Mica behind a navigation view with its panes and a search box. It holds no settings logic. Which pane is open
 /// and what the search finds come from <see cref="SettingsShellViewModel"/>; the pane pages show their own content. It remembers its size
 /// and place between runs (kept in the presentation settings; a place on a display that is gone is discarded) and does not close on Esc.
 /// </summary>
@@ -121,6 +121,7 @@ public sealed partial class SettingsWindow : Window
         SettingsPane.Accounts => "",
         SettingsPane.Calendars => "",
         SettingsPane.Ai => "\uE99A",
+        SettingsPane.Privacy => "\uE72E",
         SettingsPane.TugRules => "",
         _ => "",
     };
@@ -172,7 +173,7 @@ public sealed partial class SettingsWindow : Window
             return;
         }
 
-        DispatcherQueue.TryEnqueue(() =>
+        DispatcherQueue.TryRun(() =>
         {
             if (!_closed)
             {
@@ -311,7 +312,7 @@ public sealed partial class SettingsWindow : Window
             page.Loaded += loaded;
         }
 
-        DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, ApplyHighlight);
+        DispatcherQueue.TryRun(DispatcherQueuePriority.Low, ApplyHighlight);
     }
 
     private FrameworkElement CreatePage(SettingsPane pane) => pane switch
@@ -321,6 +322,7 @@ public sealed partial class SettingsWindow : Window
         SettingsPane.Accounts => NewAccountsPage(),
         SettingsPane.Calendars => NewCalendarsPage(),
         SettingsPane.Ai => NewAiPage(),
+        SettingsPane.Privacy => new PrivacyPage(_models.Telemetry, _text, _localizer, AppWindow.Id, _text.PaneTitle(SettingsPane.Privacy)),
         _ => NewTugRulesPage(),
     };
 
@@ -379,7 +381,7 @@ public sealed partial class SettingsWindow : Window
     private void OnHighlightRequested(string id)
     {
         // After the page for the revealed pane exists and has been laid out.
-        DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () =>
+        DispatcherQueue.TryRun(DispatcherQueuePriority.Low, () =>
         {
             if (!_closed && CurrentPage is { } page)
             {

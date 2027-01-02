@@ -72,7 +72,7 @@ public sealed partial class AccountsPage : UserControl
     private void OnDiagnosticsChanged(object? sender, PropertyChangedEventArgs e) => SyncDiagnostics();
 
     // The rows are realized a moment after the collection changes; the account the flyout asked to open is tinted once its row exists.
-    private void OnRowsChanged(object? sender, NotifyCollectionChangedEventArgs e) => DispatcherQueue.TryEnqueue(ApplyHighlight);
+    private void OnRowsChanged(object? sender, NotifyCollectionChangedEventArgs e) => DispatcherQueue.TryRun(ApplyHighlight);
 
     private void ApplyHighlight() => SettingsHighlight.Apply(this, _shell.HighlightedId, _shell.AnimateHighlight);
 

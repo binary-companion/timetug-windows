@@ -179,7 +179,7 @@ public sealed unsafe class MessageWindow : IWindowMessageSource, IDisposable
                 owner?.RunCalls(cancel: false);
                 return new LRESULT(0);
             case WindowMessage.DisplayChange or WindowMessage.TimeChange or WindowMessage.SettingChange
-                or WindowMessage.PowerBroadcast or WindowMessage.SessionChange or WindowMessage.Hotkey:
+                or WindowMessage.PowerBroadcast or WindowMessage.SessionChange or WindowMessage.Hotkey or WindowMessage.EndSession:
                 owner?.Raise(message, wParam, lParam);
                 return new LRESULT(0);
             default:

@@ -1,7 +1,9 @@
 using TimeTug.Presentation.Engine;
 using TimeTug.Presentation.Settings;
 using TimeTug.Presentation.Startup;
+using TimeTug.Presentation.Telemetry;
 using TimeTug.Presentation.Tests.Settings;
+using TimeTug.Presentation.Tests.Telemetry;
 using TimeTug.Presentation.Welcome;
 using Pkg = TimeTug.Engine;
 
@@ -19,13 +21,13 @@ public sealed class WelcomeFourStepsTests
 
     private sealed class Window : IDisposable
     {
-        public Window(IReadOnlyList<AccountInfo>? accounts = null, IReadOnlyList<Pkg.CalendarInfo>? calendars = null, bool withCalendars = true, bool withLaunch = false)
+        public Window(IReadOnlyList<AccountInfo>? accounts = null, IReadOnlyList<Pkg.CalendarInfo>? calendars = null, bool withCalendars = true, bool withLaunch = false, TelemetryModel? telemetry = null)
         {
             Rig = new SettingsPaneRig(calendars: calendars ?? Basic, accounts: accounts);
             Startup = new FakeStartupTask();
             var launch = withLaunch ? new LaunchAtLoginViewModel(Startup, new FakeSystemLauncher(), Rig.Ui, Rig.Text) : null;
             var calendarModel = withCalendars ? new CalendarsViewModel(Rig.Engine, Rig.Client, Rig.Ui, Rig.Text, showAccountProblems: true) : null;
-            Model = new WelcomeViewModel(Rig.Engine, Rig.Ui, Rig.Text, new Microsoft.Extensions.Time.Testing.FakeTimeProvider(States.Noon), launchAtLogin: launch, calendars: calendarModel);
+            Model = new WelcomeViewModel(Rig.Engine, Rig.Ui, Rig.Text, new Microsoft.Extensions.Time.Testing.FakeTimeProvider(States.Noon), launchAtLogin: launch, calendars: calendarModel, telemetry: telemetry);
         }
 
         public SettingsPaneRig Rig { get; }
@@ -83,6 +85,63 @@ public sealed class WelcomeFourStepsTests
 
         model.DoneCommand.Execute(null);
         closed.Should().Be(1, "Done on the last step closes the window");
+    }
+
+    [Fact]
+    public async Task Someone_who_was_never_asked_about_sharing_is_asked_on_a_step_after_the_last()
+    {
+        var store = new MemoryTelemetryChoicesStore();
+        using var window = new Window(telemetry: new TelemetryModel(new FakeTelemetryClient(), store, new ReswLocalizer()));
+        var model = window.Model;
+        var closed = 0;
+        model.CloseRequested += (_, _) => closed++;
+        await window.ToConnectedAsync();
+        model.ConnectedContinueCommand.Execute(null);
+        model.Step.Should().Be(WelcomeStep.Handy);
+        model.DoneText.Should().Be("Continue");
+
+        model.DoneCommand.Execute(null);
+        model.Step.Should().Be(WelcomeStep.Sharing);
+        model.DoneText.Should().Be("Done");
+        closed.Should().Be(0);
+        store.Load().Should().Be(TelemetryChoices.NotAsked);
+
+        model.Sharing!.CrashReports = true;
+        model.DoneCommand.Execute(null);
+        closed.Should().Be(1);
+        store.Load().Should().Be(new TelemetryChoices(Pkg.TelemetryConsent.Denied, Pkg.TelemetryConsent.Granted));
+    }
+
+    [Fact]
+    public async Task Closing_the_window_on_the_sharing_step_means_no_and_earlier_leaves_the_question_open()
+    {
+        var store = new MemoryTelemetryChoicesStore();
+        using var window = new Window(telemetry: new TelemetryModel(new FakeTelemetryClient(), store, new ReswLocalizer()));
+        await window.ToConnectedAsync();
+        window.Model.OnClosedByPerson();
+        store.Load().Should().Be(TelemetryChoices.NotAsked);
+
+        window.Model.ConnectedContinueCommand.Execute(null);
+        window.Model.DoneCommand.Execute(null);
+        window.Model.OnClosedByPerson();
+        store.Load().Should().Be(new TelemetryChoices(Pkg.TelemetryConsent.Denied, Pkg.TelemetryConsent.Denied));
+    }
+
+    [Fact]
+    public async Task Someone_who_answered_before_is_not_asked_again()
+    {
+        var telemetry = new TelemetryModel(new FakeTelemetryClient(), new MemoryTelemetryChoicesStore(), new ReswLocalizer());
+        telemetry.Answer(true, true);
+        using var window = new Window(telemetry: telemetry);
+        var closed = 0;
+        window.Model.CloseRequested += (_, _) => closed++;
+        await window.ToConnectedAsync();
+        window.Model.ConnectedContinueCommand.Execute(null);
+
+        window.Model.DoneText.Should().Be("Done");
+        window.Model.DoneCommand.Execute(null);
+
+        closed.Should().Be(1);
     }
 
     [Fact]

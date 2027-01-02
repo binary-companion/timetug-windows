@@ -90,10 +90,10 @@ internal static class SettingsShellScenario
         run.Check(factory.Created == 1 && settings.IsOpen, "a second Settings request focuses the open window instead of making another: " + factory.Created);
         await run.ShotAsync(window, "general");
 
-        // ---- 2. the six panes --------------------------------------------------------------------------------------------
-        var expected = new[] { "General", "Appearance", "Accounts", "Calendars", "AI", "Tug Rules" };
+        // ---- 2. the seven panes ------------------------------------------------------------------------------------------
+        var expected = new[] { "General", "Appearance", "Accounts", "Calendars", "AI", "Tug Rules", "Privacy" };
         var items = window.Navigation.MenuItems.OfType<NavigationViewItem>().ToList();
-        run.Check(items.Select(i => i.Content as string).SequenceEqual(expected), "the navigation lists the six panes in the Mac's order: " + string.Join(", ", items.Select(i => i.Content)));
+        run.Check(items.Select(i => i.Content as string).SequenceEqual(expected), "the navigation lists the seven panes in the Mac's order: " + string.Join(", ", items.Select(i => i.Content)));
         run.Check(items.All(i => AutomationProperties.GetName(i).Length > 0 && i.Icon is not null), "every pane has a name and an icon");
         run.Check(AutomationProperties.GetName(window.SearchBox) == "Search settings", "the search box is named: " + AutomationProperties.GetName(window.SearchBox));
         foreach (var pane in Enum.GetValues<SettingsPane>())

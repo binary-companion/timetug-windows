@@ -107,6 +107,11 @@
             </Grid>
           </Border>
         </StackPanel>
+
+        <!-- Step 5, only for someone who was never asked: whether TimeTug may share. Both switches start off. -->
+        <StackPanel x:Name="SharingPanel" Visibility="{x:Bind ViewModel.IsSharingStep, Mode=OneWay}">
+          <controls:SharingQuestionView x:Name="SharingBox" />
+        </StackPanel>
       </Grid>
     </ScrollViewer>
 
@@ -122,8 +127,9 @@
       <Button x:Name="ConnectedContinueButton" Content="{x:Bind ViewModel.ConnectedContinueText}" Command="{x:Bind ViewModel.ConnectedContinueCommand}"
               AutomationProperties.Name="{x:Bind ViewModel.ConnectedContinueText}" Style="{StaticResource AccentButtonStyle}"
               Visibility="{x:Bind ViewModel.IsConnectedStep, Mode=OneWay}" HorizontalAlignment="Right" MinWidth="96" />
-      <Button x:Name="DoneButton" x:Uid="Done" Command="{x:Bind ViewModel.DoneCommand}" Style="{StaticResource AccentButtonStyle}"
-              Visibility="{x:Bind ViewModel.IsHandyStep, Mode=OneWay}" HorizontalAlignment="Right" MinWidth="96" />
+      <Button x:Name="DoneButton" Content="{x:Bind ViewModel.DoneText, Mode=OneWay}" Command="{x:Bind ViewModel.DoneCommand}"
+              AutomationProperties.Name="{x:Bind ViewModel.DoneText, Mode=OneWay}" Style="{StaticResource AccentButtonStyle}"
+              Visibility="{x:Bind ViewModel.ShowDone, Mode=OneWay}" HorizontalAlignment="Right" MinWidth="96" />
     </Grid>
   </Grid>
 </Window>

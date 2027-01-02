@@ -116,6 +116,9 @@ public class SettingsSearchTests
             ["popup-card-style"] = SettingsPane.Appearance,
             ["launch-at-login"] = SettingsPane.General,
             ["popup-shortcut"] = SettingsPane.General,
+            ["share-summaries"] = SettingsPane.Privacy,
+            ["share-crash-reports"] = SettingsPane.Privacy,
+            ["telemetry-data"] = SettingsPane.Privacy,
         };
 
         foreach (var (id, pane) in expected)

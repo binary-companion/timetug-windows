@@ -8,7 +8,7 @@ public sealed class DispatcherQueueDispatcher(DispatcherQueue queue) : IUiDispat
 {
     public bool HasThreadAccess => queue.HasThreadAccess;
 
-    public void Post(Action action) => queue.TryEnqueue(() => action());
+    public void Post(Action action) => queue.TryRun(() => action());
 
     public Task InvokeAsync(Action action)
     {
@@ -19,7 +19,7 @@ public sealed class DispatcherQueueDispatcher(DispatcherQueue queue) : IUiDispat
         }
 
         var done = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        if (!queue.TryEnqueue(() =>
+        if (!queue.TryRun(() =>
         {
             try
             {

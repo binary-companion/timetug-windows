@@ -97,6 +97,17 @@ public partial class ArchitectureTests
     }
 
     [Fact]
+    public void Work_queued_on_the_ui_thread_captures_crashes()
+    {
+        // No crash handler sees an exception from a DispatcherQueue callback, so the app queues work through GuardedDispatcherQueue.TryRun.
+        var selfTest = Path.Combine(Root, "src", "TimeTug.App", "SelfTest") + Path.DirectorySeparatorChar;
+        foreach (var file in SourceFiles("src").Where(f => !f.StartsWith(selfTest, StringComparison.Ordinal) && Path.GetFileName(f) != "GuardedDispatcherQueue.cs"))
+        {
+            File.ReadAllText(file).Should().NotContain("TryEnqueue(", $"{file}: use TryRun");
+        }
+    }
+
+    [Fact]
     public void No_scheduling_or_default_logic_in_csharp()
     {
         // The engine owns lead time, snooze choices and rules. Timers are allowed only in the platform
