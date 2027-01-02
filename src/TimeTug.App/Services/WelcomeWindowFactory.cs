@@ -6,6 +6,7 @@ using TimeTug.Presentation.Abstractions;
 using TimeTug.Presentation.Accounts;
 using TimeTug.Presentation.Engine;
 using TimeTug.Presentation.Settings;
+using TimeTug.Presentation.Telemetry;
 using TimeTug.Presentation.Welcome;
 
 namespace TimeTug.App;
@@ -18,13 +19,13 @@ public static class WelcomeWindowFactory
         LaunchAtLoginViewModel? launchAtLogin = null, ThemeService? theme = null,
         BrokerParentWindow? brokerParent = null, IBrokerSignInIntent? brokerIntents = null, IWindowsAccountSource? windowsAccounts = null,
         IWindowsAccountDismissalStore? dismissals = null, TaskbarSettingsViewModel? taskbar = null, IUiSettings? uiSettings = null,
-        ISettingsClient? settings = null)
+        ISettingsClient? settings = null, TelemetryModel? telemetry = null)
     {
         var dispatcher = new DispatcherQueueDispatcher(DispatcherQueue.GetForCurrentThread());
         // The "You're connected" step lists the calendars the way Settings > Calendars does and saves each choice at once through the same client; without a client the step has no list.
         // Windows 1.0 registers no on-device text generator, so the model is told so (nothing here shows or sends it). The window owns the model and disposes it; the client is the app's.
         var calendars = settings is null ? null : new CalendarsViewModel(engine, settings, dispatcher, text, showAccountProblems: true);
-        var model = new WelcomeViewModel(engine, dispatcher, text, clock, openAccountsPane, launchAtLogin, taskbar, calendars);
+        var model = new WelcomeViewModel(engine, dispatcher, text, clock, openAccountsPane, launchAtLogin, taskbar, calendars, telemetry);
         // The Windows account broker (when this build has one): what the person chose reaches the broker host, and Continue can add the Windows account unless the
         // person removed it before. The store is set first: it decides whether the listing is asked for at all.
         model.Accounts.BrokerIntents = brokerIntents;

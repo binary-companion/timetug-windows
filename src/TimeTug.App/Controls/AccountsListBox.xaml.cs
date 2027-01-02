@@ -149,7 +149,7 @@ public sealed partial class AccountsListBox : UserControl
     private void OnRowsChanging(object? sender, NotifyCollectionChangedEventArgs e)
     {
         _collectionChanging = true;
-        DispatcherQueue.TryEnqueue(() =>
+        DispatcherQueue.TryRun(() =>
         {
             _collectionChanging = false;
             Sync();
@@ -377,7 +377,7 @@ public sealed partial class AccountsListBox : UserControl
     // ---- focus, as the view model asks it ------------------------------------------------------------------------------------------------
 
     private void OnFocusRequested(object? sender, FocusTarget target) =>
-        DispatcherQueue.TryEnqueue(() => MoveFocus(target));
+        DispatcherQueue.TryRun(() => MoveFocus(target));
 
     private void MoveFocus(FocusTarget target)
     {

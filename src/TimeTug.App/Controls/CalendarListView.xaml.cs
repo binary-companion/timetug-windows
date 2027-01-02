@@ -110,7 +110,7 @@ public sealed partial class CalendarListView : UserControl
     /// <summary>Windows' contrast theme can start or end while the list is open; the swatches are drawn again (the raising thread is not necessarily this one).</summary>
     private void OnSystemChanged()
     {
-        _ = DispatcherQueue.TryEnqueue(Sync);
+        _ = DispatcherQueue.TryRun(Sync);
     }
 
     /// <summary>Brings the cards to the model's lists: built again when the set of calendars changed, otherwise only the values.</summary>

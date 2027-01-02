@@ -1,5 +1,6 @@
 using TimeTug.Presentation.Diagnostics;
 using TimeTug.Presentation.Accounts;
+using TimeTug.Presentation.Telemetry;
 
 namespace TimeTug.Presentation.Settings;
 
@@ -9,8 +10,11 @@ namespace TimeTug.Presentation.Settings;
 /// </summary>
 public sealed class SettingsPaneModels(
     Func<TugRulesViewModel> tugRules, Func<CalendarsViewModel> calendars, Func<AiViewModel> ai, Func<AccountsViewModel> accounts, Func<DiagnosticsViewModel> diagnostics,
-    Func<GeneralViewModel> general, Func<AppearanceViewModel> appearance)
+    Func<GeneralViewModel> general, Func<AppearanceViewModel> appearance, TelemetryModel telemetry)
 {
+    /// <summary>The Privacy pane's model. The app owns it, not the window.</summary>
+    public TelemetryModel Telemetry { get; } = telemetry;
+
     public AppearanceViewModel CreateAppearance() => appearance();
 
     public GeneralViewModel CreateGeneral() => general();

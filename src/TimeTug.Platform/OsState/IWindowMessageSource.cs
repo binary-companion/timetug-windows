@@ -9,6 +9,9 @@ public readonly record struct WindowMessage(uint Id, nuint WParam, nint LParam, 
     public const uint PowerBroadcast = 0x0218;
     public const uint SessionChange = 0x02B1;
 
+    /// <summary><c>WM_ENDSESSION</c>: with a <see cref="WParam"/> other than 0 the session ends, and the process may too once this is answered.</summary>
+    public const uint EndSession = 0x0016;
+
     /// <summary><c>WM_HOTKEY</c>: a shortcut registered on the window was pressed; <see cref="WParam"/> is the registration id.</summary>
     public const uint Hotkey = 0x0312;
 

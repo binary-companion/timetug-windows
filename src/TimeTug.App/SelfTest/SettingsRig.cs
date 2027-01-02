@@ -13,6 +13,7 @@ using TimeTug.Presentation.Diagnostics;
 using TimeTug.Presentation.Engine;
 using TimeTug.Presentation.Inference;
 using TimeTug.Presentation.Settings;
+using TimeTug.Presentation.Telemetry;
 
 namespace TimeTug.App.SelfTest;
 
@@ -53,7 +54,8 @@ internal sealed class SettingsRig : IDisposable
                     new LaunchAtLoginViewModel(Startup, Links, dispatcher, tug.Text), new HotkeyRecorderViewModel(Hotkeys, dispatcher, tug.Text),
                     new AboutViewModel("1.0.0.0", "8060ec0a1", isDevelopmentBuild: false, Links, dispatcher, tug.Text),
                     new TaskbarSettingsViewModel(Links, dispatcher, tug.Text, tug.Diagnostics)),
-                () => new AppearanceViewModel(Store, tug.Settings, dispatcher, tug.Text)),
+                () => new AppearanceViewModel(Store, tug.Settings, dispatcher, tug.Text),
+                new TelemetryModel(UnavailableTelemetryClient.Instance, new MemoryTelemetryChoicesStore(), tug.Text)),
             Theme);
         Host = new SettingsHost(
             Factory, () => new SettingsShellViewModel(tug.Engine, Text, tug.Settings, dispatcher, TimeProvider.System), dispatcher, tug.Diagnostics);

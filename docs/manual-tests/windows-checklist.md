@@ -661,6 +661,14 @@ Everything in the Settings window and the flyout's merge menu. Build for all of 
 - **Automated:** partly. `menu-theme` right-clicks the real tray icon with real input and reads the menu Windows draws off the screen: dark under Dark and light under Light whatever the PC's theme is, following a live change of the choice and of Windows' mode, the contrast theme left to Windows; and the XAML menus (menu, menu in its own window, drop-down) in a window forced to Light and to Dark. `chip-interaction` and `flyout-merge` check the chip's menu and the merge menu against their window's theme, `startup` that the real shell sets the mode, and `NativeMenuThemeTests` the decision (which mode for which choice, the follower following live changes). Not automated: a real change of Windows' mode, a real contrast theme (the scenario uses a fake), the Snooze and `+` menus on screen, and how the tray menu looks under Light on a dark PC.
 - **Record:** ☐ pass ☐ fail · Date: ________ · Commit: ________ · Notes: ________
 
+### 5.32 The question about sharing and the Privacy pane
+
+- **Build:** `msix-x64` (or `msix-arm64`). Once on a PC without TimeTug, once as an update of a version that did not ask.
+- **Do:** (a) New PC: walk through the first-run window to the end. (b) Update: start TimeTug with an account connected. Close the small window with its X, quit and start again. (c) Settings > Privacy: turn both switches on, press "Show what would be sent…", "Export…" and "Delete telemetry data…". (d) Restart TimeTug and open Settings > Privacy again.
+- **Expect:** (a) after "Keep TimeTug handy" the window asks "Help improve TimeTug?" with both switches off. (b) the same question appears once, never over a tug; closing it means no, and it does not come back. (c) the preview holds only codes and rough counts, with no title, calendar name or address; the export opens the Windows save dialog and writes that file; the deletion asks first. (d) the switches are as you left them.
+- **Automated:** partly. `settings-privacy` drives the question and the pane over the real engine (the answers, the preview, an export and a deletion); `TelemetryModelTests`, `SharingPromptTests` and the welcome tests cover when it asks. Not automated: the save dialog, and the update itself.
+- **Record:** ☐ pass ☐ fail · Date: ________ · Commit: ________ · Notes: ________
+
 ---
 
 ## 6. Accessibility and appearance

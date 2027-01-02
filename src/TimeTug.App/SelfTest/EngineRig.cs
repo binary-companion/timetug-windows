@@ -285,6 +285,10 @@ internal sealed class EngineRig : IAsyncDisposable
                 // The person's AI choices are kept in memory too.
                 services.AddSingleton<TimeTug.Presentation.Inference.IRemoteInferencePreferences>(
                     new TimeTug.Platform.Settings.LocalSettingsRemoteInferencePreferences(new Dictionary<string, object>()));
+                // So are the answers about sharing, and telemetry goes to the real client behind the recording one.
+                services.AddSingleton<TimeTug.Presentation.Telemetry.ITelemetryChoicesStore>(new TimeTug.Presentation.Telemetry.MemoryTelemetryChoicesStore());
+                services.AddSingleton(sp => new TimeTug.Presentation.Telemetry.TelemetryModel(
+                    sp.GetRequiredService<EngineClient>(), sp.GetRequiredService<TimeTug.Presentation.Telemetry.ITelemetryChoicesStore>(), sp.GetRequiredService<ILocalizer>()));
                 services.AddSingleton<IEngineClient>(sp => new RecordingEngineClient(sp.GetRequiredService<EngineClient>()));
             },
             withTray: false);

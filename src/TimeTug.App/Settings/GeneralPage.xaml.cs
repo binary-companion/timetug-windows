@@ -206,7 +206,7 @@ public sealed partial class GeneralPage : UserControl
         if (e.PropertyName == nameof(SettingsShellViewModel.GeneralPath))
         {
             Rebuild();
-            DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () => _highlightAgain());
+            DispatcherQueue.TryRun(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () => _highlightAgain());
         }
     }
 

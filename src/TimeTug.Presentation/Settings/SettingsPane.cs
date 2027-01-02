@@ -9,6 +9,7 @@ public enum SettingsPane
     Calendars,
     Ai,
     TugRules,
+    Privacy,
 }
 
 /// <summary>A drill-down destination reachable from the General hub (the Mac's <c>generalPath</c>).</summary>

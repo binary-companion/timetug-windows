@@ -1,0 +1,33 @@
+<UserControl
+    x:Class="TimeTug.App.Controls.SharingQuestionView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <StackPanel Spacing="12">
+    <TextBlock x:Name="Question" Style="{StaticResource TitleLargeTextBlockStyle}" TextWrapping="Wrap" AutomationProperties.HeadingLevel="Level1" />
+    <TextBlock x:Name="Introduction" TextWrapping="Wrap" />
+    <Grid ColumnSpacing="16">
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="*" />
+        <ColumnDefinition Width="Auto" />
+      </Grid.ColumnDefinitions>
+      <StackPanel Spacing="2">
+        <TextBlock x:Name="SummariesTitle" TextWrapping="Wrap" />
+        <TextBlock x:Name="SummariesDetail" TextWrapping="Wrap" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+      </StackPanel>
+      <ToggleSwitch x:Name="SummariesSwitch" Grid.Column="1" MinWidth="0" OnContent="" OffContent="" VerticalAlignment="Center" Toggled="OnToggled" />
+    </Grid>
+    <Grid ColumnSpacing="16">
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="*" />
+        <ColumnDefinition Width="Auto" />
+      </Grid.ColumnDefinitions>
+      <StackPanel Spacing="2">
+        <TextBlock x:Name="CrashReportsTitle" TextWrapping="Wrap" />
+        <TextBlock x:Name="CrashReportsDetail" TextWrapping="Wrap" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+      </StackPanel>
+      <ToggleSwitch x:Name="CrashReportsSwitch" Grid.Column="1" MinWidth="0" OnContent="" OffContent="" VerticalAlignment="Center" Toggled="OnToggled" />
+    </Grid>
+    <TextBlock x:Name="Promise" TextWrapping="Wrap" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+    <HyperlinkButton x:Name="PolicyLink" Padding="0" NavigateUri="https://timetug.binarycompanion.com/privacy" />
+  </StackPanel>
+</UserControl>

@@ -34,6 +34,9 @@ public sealed class SettingsSearch
         ("taskbar-icon", SettingsPane.General),
         ("popup-shortcut", SettingsPane.General),
         ("about", SettingsPane.General),
+        ("share-summaries", SettingsPane.Privacy),
+        ("share-crash-reports", SettingsPane.Privacy),
+        ("telemetry-data", SettingsPane.Privacy),
     ];
 
     private readonly IReadOnlyList<SettingsSearchItem> _catalog;

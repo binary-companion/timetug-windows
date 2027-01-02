@@ -75,6 +75,14 @@ public sealed partial class WelcomeWindow : Window
             SyncCalendarsEmpty();
         }
 
+        if (viewModel.Sharing is { } sharing)
+        {
+            SharingBox.Attach(sharing, text);
+        }
+
+        // Raised only when the person closes the window, not when the app does.
+        AppWindow.Closing += (_, _) => ViewModel.OnClosedByPerson();
+
         if (viewModel.LaunchAtLogin is { } launch)
         {
             LaunchLink.Content = launch.SettingsLinkText;
@@ -92,6 +100,9 @@ public sealed partial class WelcomeWindow : Window
     internal Button ConnectedContinue => ConnectedContinueButton;
 
     internal Button Done => DoneButton;
+
+    /// <summary>The sharing question of the last step (for the self-test).</summary>
+    internal SharingQuestionView SharingView => SharingBox;
 
     internal StackPanel ConnectedStepPanel => ConnectedPanel;
 
@@ -203,7 +214,7 @@ public sealed partial class WelcomeWindow : Window
     private void OnUiSettingsChanged()
     {
         // Raised on whichever thread Windows called from.
-        DispatcherQueue.TryEnqueue(() =>
+        DispatcherQueue.TryRun(() =>
         {
             if (ViewModel.IsHandyStep)
             {
@@ -230,7 +241,7 @@ public sealed partial class WelcomeWindow : Window
         if (e.PropertyName == nameof(WelcomeViewModel.Step))
         {
             // The new step's first control gets focus so the keyboard (and Narrator) continue where the person is looking.
-            DispatcherQueue.TryEnqueue(FocusFirstControl);
+            DispatcherQueue.TryRun(FocusFirstControl);
             if (ViewModel.IsHandyStep)
             {
                 // The loop starts when the person can see it.
@@ -241,6 +252,12 @@ public sealed partial class WelcomeWindow : Window
 
     private void FocusFirstControl()
     {
+        if (ViewModel.IsSharingStep)
+        {
+            SharingBox.FocusFirst();
+            return;
+        }
+
         if (ViewModel.IsHandyStep)
         {
             DoneButton.Focus(FocusState.Programmatic);
